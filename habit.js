@@ -150,19 +150,20 @@
   lto:d=>{window.__lo=d.v;$$('#lt_o .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===d.v))},
   lts:()=>{const t=($('#lt_t').value||'').trim();if(t.length<5){toast('Write a few words first.');return}const hb=HB();(hb.lt=hb.lt||[]).push({id:uid(),t,open:window.__lo,made:today()});save();closeSheet();render();toast('Sealed. It opens on '+fD(window.__lo))}});
 
+
  /* ---------- the archer: a small illustration for any feature that cannot work right now ----------
     window.aimArcher('Live is resting','Try again in a moment') returns a card; drop it in place of a broken section. */
- window.aimArcher=(title,msg,btn)=>`<div class="aimc" role="img" aria-label="${esc(title||'Taking aim')}. A small archer is aiming an arrow at a target."><svg viewBox="0 0 240 140" aria-hidden="true" focusable="false">
+ window.aimArcher=(title,msg,btn)=>`<div class="aimc" role="img" aria-label="${esc(title||'Taking aim')}. An archer draws a bow and shoots an arrow at a target."><svg viewBox="0 0 240 140" aria-hidden="true" focusable="false">
   <ellipse cx="70" cy="128" rx="34" ry="5" fill="currentColor" opacity=".12"/>
-  <g class="at"><circle cx="205" cy="70" r="34" fill="#fff" stroke="#27348B" stroke-width="3"/><circle cx="205" cy="70" r="24" fill="#E8A200"/><circle cx="205" cy="70" r="15" fill="#fff"/><circle cx="205" cy="70" r="7" fill="#B83227"/><rect x="203" y="102" width="4" height="26" rx="2" fill="#7a5a3a"/></g>
-  <g class="ab"><circle cx="58" cy="82" r="30" fill="#4658D0"/><circle cx="58" cy="82" r="30" fill="none" stroke="#27348B" stroke-width="3"/>
+  <g class="at"><circle cx="205" cy="70" r="34" fill="#fff" stroke="#27348B" stroke-width="3"/><circle cx="205" cy="70" r="24" fill="#E8A200"/><circle cx="205" cy="70" r="15" fill="#fff"/><circle cx="205" cy="70" r="7" fill="#B83227"/><rect x="203" y="104" width="4" height="26" rx="2" fill="#7a5a3a"/></g>
+  <g class="ab"><circle cx="58" cy="82" r="30" fill="#4658D0" stroke="#27348B" stroke-width="3"/>
    <path d="M34 62 Q58 40 82 62 Q58 52 34 62Z" fill="#E8A200"/>
-   <circle cx="68" cy="78" r="5.5" fill="#fff"/><circle cx="70" cy="78" r="2.6" fill="#1B2040" class="ey"/><circle cx="50" cy="80" r="3.2" fill="#fff"/><circle cx="51" cy="80" r="1.6" fill="#1B2040"/>
+   <circle cx="68" cy="78" r="5.5" fill="#fff"/><circle cx="70" cy="78" r="2.6" fill="#1B2040"/><circle cx="50" cy="80" r="3.2" fill="#fff"/><circle cx="51" cy="80" r="1.6" fill="#1B2040"/>
    <path d="M60 94 Q66 98 71 93" stroke="#1B2040" stroke-width="2.4" fill="none" stroke-linecap="round"/>
    <rect x="46" y="108" width="9" height="16" rx="4" fill="#27348B"/><rect x="62" y="108" width="9" height="16" rx="4" fill="#27348B"/></g>
-  <path d="M96 34 Q122 70 96 106" stroke="#7a5a3a" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <polyline stroke="#555" stroke-width="1.6" fill="none" points="96,34 96,70 96,106"><animate attributeName="points" dur="3.2s" repeatCount="indefinite" keyTimes="0;.12;.4;.5;.56;1" values="96,34 96,70 96,106;96,34 96,70 96,106;96,34 78,70 96,106;96,34 78,70 96,106;96,34 96,70 96,106;96,34 96,70 96,106"/></polyline>
-  <g class="ar"><line x1="96" y1="70" x2="138" y2="70" stroke="#7a5a3a" stroke-width="3" stroke-linecap="round"/><path d="M138 65 L149 70 L138 75Z" fill="#555"/><path d="M96 70 L90 65 M96 70 L90 75 M101 70 L95 65 M101 70 L95 75" stroke="#B83227" stroke-width="2.4" stroke-linecap="round"/></g>
+  <path d="M96 34 Q124 70 96 106" stroke="#7a5a3a" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M96 34 L96 106" stroke="#555" stroke-width="1.4" fill="none"/>
+  <g transform="translate(80,70)"><g class="ar"><line x1="0" y1="0" x2="58" y2="0" stroke="#7a5a3a" stroke-width="3" stroke-linecap="round"/><path d="M58 -5 L68 0 L58 5Z" fill="#555"/><path d="M0 0 L-6 -5 M0 0 L-6 5" stroke="#B83227" stroke-width="2.4" stroke-linecap="round"/></g></g>
  </svg><h3>${esc(title||'')}</h3>${msg?`<p class="sm mu">${esc(msg)}</p>`:''}${btn||''}</div>`;
  /* cards for other screens */
  window.habitHome=()=>{if(!S||!S.p.onboarded||new Date().getHours()<18||JR()[today()])return'';return`<section class="card jrc"><div class="row sp"><span><b>How was today?</b><br><span class="sm mu">One line for your memory lane</span></span><button type="button" class="btn o s" data-a="jr">Write</button></div></section>`};
