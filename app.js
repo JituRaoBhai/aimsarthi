@@ -1,5 +1,5 @@
 'use strict';
-const VER='v37, 22 Dec 2026';
+const VER='v38, 23 Dec 2026';
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
 const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -58,7 +58,7 @@ const flushNow=()=>{clearTimeout(sT);flush();return q};
 let lastStats=0;
 function statsNow(){const a=act();let st=0,c=today();if(!a.has(c))c=addD(c,-1);while(a.has(c)){st++;c=addD(c,-1)}
  return{exam:S.p.exam||'',examDate:S.p.examDate||'',level:S.p.level||'',daysUsed:(S.days||[]).length,streak:st,tasksTotal:S.tasks.length,tasksDone:S.tasks.filter(t=>t.status==='done').length,minutesStudied:sum(S.sessions,x=>x.mins),app:VER}}
-function pushStats(){if(!CL().user||Date.now()-lastStats<6e4)return;lastStats=Date.now();Cloud.saveProfile(statsNow()).catch(()=>{})}
+function pushStats(){if(!CL().user||Date.now()-lastStats<6e4)return;lastStats=Date.now();Cloud.saveProfile(statsNow()).catch(()=>{});if(Cloud.pushExamSignal&&Engine.buildSignal&&S&&S.p&&S.p.exam&&EX[S.p.exam]){const sig=Engine.buildSignal(S.p,EX[S.p.exam],S.tasks,S.sessions,S.tests,S.days);if(sig)Cloud.pushExamSignal(sig).catch(()=>{})}}
 const readLocal=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 async function pullCloud(){try{const s=await wait(Cloud.loadState(),7000,true);return s==='timeout'?null:(s||{})}catch(e){return null}}
 async function loadState(){
@@ -71,7 +71,7 @@ async function loadState(){
  if(u&&!S.p.name)S.p.name=u.username;
  S.seen=new Date().toISOString();S.days=S.days||[];if(!S.days.includes(today()))S.days=S.days.concat(today()).slice(-400);
  mode=u?'cloud':'local';
- if(u&&u!==offU){Cloud.loadStrategies().then(r=>{r.forEach(e=>{if(!STRATEGIES.some(z=>z.id===e.id)){e.fixed=true;STRATEGIES.push(e)}});render()}).catch(()=>{});
+ if(u&&u!==offU){Cloud.loadStrategies().then(r=>{r.forEach(e=>{if(!STRATEGIES.some(z=>z.id===e.id)){e.fixed=true;STRATEGIES.push(e)}});render()}).catch(()=>{});if(Cloud.loadExamModel&&S.p&&S.p.exam){Cloud.loadExamModel(S.p.exam).then(m=>{if(m){window._crowdModel=m;render()}}).catch(()=>{})}
   if(pull)setSt('Offline: your saved plan is loaded. It will sync when you are back online.');else{flush();pushStats()}startWatch()}
  else if(u)setSt('Offline: your saved plan is loaded. It will sync when you are back online.')}
 async function retryPull(){if(!pull||!CL().user||!S)return;const c=await pullCloud();if(c===null)return;pull=false;startWatch();
@@ -95,7 +95,7 @@ async function boot(){
  setInterval(chkRem,6e4);setInterval(retryPull,6e4);addEventListener('online',()=>{retryPull();if(typeof flushFb==='function')flushFb()});
  pushMeta();if(typeof flushFb==='function')flushFb();render();if(S.soc.run&&S.soc.run.left)socBack()}
 
-function gen(p){return Engine.plan(p,EX[p.exam],STRATEGIES.concat(S.top),S.tasks)}
+function gen(p){return Engine.plan(p,EX[p.exam],STRATEGIES.concat(S.top),S.tasks,{sessions:S.sessions,tests:S.tests,crowdModel:window._crowdModel})}
 
 /* ================= SETUP WIZARD (v9) =================
    8 steps: Profile, Exam, Date, Time, Level, Syllabus (topic ticks), Resources, Review.
@@ -256,7 +256,7 @@ function planBody(){
  if(!L.length)return`<h1>Plan</h1><div class="card"><h2>No plan yet</h2><p class="mu">Build a suggested plan from your answers, review it, then accept it. The other sections open after that.</p><button class="btn w" data-a="regen">Build my plan</button><button class="btn o w" style="margin-top:8px" data-a="redo">Edit my answers</button></div>`;
  const W={};L.forEach(t=>{const w=Math.max(0,Math.floor(diff(st,t.date)/7));(W[w]=W[w]||[]).push(t)});
  const ms=L.filter(t=>t.type!=='study'&&t.date>=today()).sort((a,b)=>a.date<b.date?-1:1).slice(0,5),rp=S.tasks.filter(repl).length;
- const LR=Engine.learn(S.p.exam,STRATEGIES.concat(S.top));let h=`<h1>${d?'Review your plan':'Your plan'}</h1><p class="note"><b>Suggestions, not verified facts.</b> ${LR.enough?`Tuned with ${LR.n} verified strategies and your answers.`:`Built from your answers and proven study habits: spaced revision, practice questions and weekly mocks.`} About 85% of your ${S.p.hours} daily hours is planned and the rest stays free for catching up. Check topics against your official syllabus. No plan can guarantee a score or rank.</p>`;
+ const LR=Engine.learn(S.p.exam,STRATEGIES.concat(S.top),window._crowdModel),ins=(d?d.summary:S.p.summary)&&((d?d.summary:S.p.summary).insights)||null;let h=`<h1>${d?'Review your plan':'Your plan'}</h1><p class="note"><b>Self-learning adaptive plan.</b> ${esc(LR.note)} ${ins&&ins.hasPersonalData?`Calibrated to your pace (${ins.paceFactor}x, ${ins.utilPct}% daily load${ins.autoWeakCount?`, ${ins.autoWeakCount} weak areas boosted`:''}).`:`About ${ins?ins.utilPct:85}% of your ${S.p.hours} daily hours is planned with catch-up buffer.`} Check topics against your official syllabus. No plan can guarantee a score or rank.</p>`;
  if(mg)h=h.replace('<h1>'+(d?'Review your plan':'Your plan')+'</h1>','<h1>Your plan</h1>'+mcard);
  h+=planGate()&&!S.p.manual?'<p class="note" style="margin-top:12px">The other sections (Today, Study, Progress and Profile) open as soon as you accept this plan. You can also edit your answers first.</p>':'';
  h+=d?`<div class="card" style="margin-top:12px"><p>${hm(sum(d.tasks,t=>t.mins))} across ${d.tasks.length} tasks. ${rp?`Accepting replaces ${rp} untouched suggested task${rp>1?'s':''} from your earlier plan. Finished, partial, moved and manual tasks stay.`:''}</p>${d.agreed?'<button class="btn w" data-a="accept">Accept plan</button>':'<button class="btn w" data-a="disc">Read the terms to continue</button>'}<div class="row" style="margin-top:8px"><button class="btn o" style="flex:1" data-a="regen">Rebuild</button><button class="btn o" style="flex:1" data-a="redo">Edit answers</button></div></div>`

@@ -1,4 +1,5 @@
-/* Firebase wrapper (modular SDK from Google's CDN). Exposes window.Cloud. The rest of the app talks to Firebase only through this file. */
+/* Firebase wrapper (modular SDK from Google's CDN). Exposes window.Cloud. The rest of the app talks to Firebase only through this file.
+   v38: Added privacy-safe Indian Exam Crowd Self-Learning (loadExamModel + pushExamSignal) with local 12h/24h caching to keep Firestore reads near zero. */
 const C=window.FIREBASE_CONFIG||{},B='https://www.gstatic.com/firebasejs/10.14.1/';
 const Cloud={enabled:false,user:null};window.Cloud=Cloud;
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -34,12 +35,37 @@ else(async()=>{try{
  Cloud.watch=cb=>F.onSnapshot(sref(),s=>{if(!s.exists()||s.metadata.hasPendingWrites)return;try{cb(JSON.parse(s.data().json))}catch(e){}},()=>{});
  Cloud.token=()=>auth.currentUser.getIdToken();
  Cloud.deleteAccount=async pw=>{const u=auth.currentUser,uid=u.uid;await A.reauthenticateWithCredential(u,A.EmailAuthProvider.credential(u.email,pw));
-  for(const r of [sref(),lref(),F.doc(db,'presence',uid),uref()]){try{await F.deleteDoc(r)}catch(e){}}   // plan, old copy, studying signal, profile
+  for(const r of [sref(),lref(),F.doc(db,'presence',uid),F.doc(db,'examSignals',uid),uref()]){try{await F.deleteDoc(r)}catch(e){}}   // plan, old copy, studying signal, anonymized exam signal, profile
   try{await F.deleteDoc(nref(Cloud.user.username))}catch(e){}
   await A.deleteUser(u);Cloud.user=null};
  Cloud.beat=async()=>{await F.setDoc(F.doc(db,'presence',auth.currentUser.uid),{t:F.serverTimestamp()})};   // "I am studying now" signal; the number of recent signals is the live count
  Cloud.unbeat=async()=>{await F.deleteDoc(F.doc(db,'presence',auth.currentUser.uid))};
  Cloud.sendFeedback=async f=>{await F.addDoc(F.collection(db,'feedback'),{...f,uid:auth.currentUser.uid,username:Cloud.user.username,status:'new',createdAt:F.serverTimestamp()})};
  Cloud.loadStrategies=async()=>{const s=await F.getDocs(F.collection(db,'strategies'));return s.docs.map(d=>({id:d.id,...d.data()}))};
+
+ /* ---------- Self-Learning Crowd Intelligence (All Indian Exams) ---------- */
+ // Loads the aggregated crowd model for an exam (1 single Firestore doc, cached locally for 12h)
+ Cloud.loadExamModel=async exam=>{
+  if(!exam)return null;
+  const ck='tasky:emodel:'+exam;
+  try{const raw=JSON.parse(localStorage.getItem(ck)||'null');if(raw&&raw.at&&Date.now()-raw.at<12*3600*1000)return raw.d}catch(e){}
+  try{
+   const s=await F.getDoc(F.doc(db,'examModels',String(exam)));
+   const d=s.exists()?s.data():null;
+   try{localStorage.setItem(ck,JSON.stringify({at:Date.now(),d}))}catch(e){}
+   return d;
+  }catch(e){return null}
+ };
+ // Pushes anonymized, strictly bounded learning telemetry once per 24h per user (zero PII)
+ Cloud.pushExamSignal=async sig=>{
+  if(!auth.currentUser||!sig||!sig.exam)return false;
+  const tk='tasky:esig:'+auth.currentUser.uid;
+  try{const last=+localStorage.getItem(tk)||0;if(Date.now()-last<24*3600*1000)return false}catch(e){}
+  try{
+   await F.setDoc(F.doc(db,'examSignals',auth.currentUser.uid),{...sig,updatedAt:F.serverTimestamp()});
+   try{localStorage.setItem(tk,String(Date.now()))}catch(e){}
+   return true;
+  }catch(e){return false}
+ };
 }catch(e){console.error('Firebase could not start',e);Cloud.enabled=false}
 window._cloudResolve(Cloud)})();

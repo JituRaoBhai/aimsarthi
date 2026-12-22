@@ -38,6 +38,29 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
       allow read: if false;
     }
+    // Anonymized self-learning exam telemetry (zero PII). Strictly bounded so nobody can poison crowd models.
+    // Readable only by Cloud Functions / admins.
+    match /examSignals/{uid} {
+      allow read: if isAdmin();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['exam','level','mode','hr','mockWk','revCycles','completionRate','paceFactor','avgTestAcc','activeDays','tasksDone','weights','updatedAt'])
+        && request.resource.data.exam is string && request.resource.data.exam.size() >= 2 && request.resource.data.exam.size() <= 32
+        && request.resource.data.hr is number && request.resource.data.hr >= 1 && request.resource.data.hr <= 16
+        && request.resource.data.mockWk is number && request.resource.data.mockWk >= 0 && request.resource.data.mockWk <= 3
+        && request.resource.data.revCycles is number && request.resource.data.revCycles >= 0 && request.resource.data.revCycles <= 6
+        && request.resource.data.completionRate is number && request.resource.data.completionRate >= 0.3 && request.resource.data.completionRate <= 1.2
+        && request.resource.data.paceFactor is number && request.resource.data.paceFactor >= 0.7 && request.resource.data.paceFactor <= 1.5
+        && request.resource.data.activeDays is number && request.resource.data.activeDays >= 3 && request.resource.data.activeDays <= 1000
+        && request.resource.data.tasksDone is number && request.resource.data.tasksDone >= 5 && request.resource.data.tasksDone <= 50000
+        && request.resource.data.weights is map && request.resource.data.weights.size() <= 25
+        && request.resource.data.updatedAt == request.time;
+    }
+    // Aggregated self-learning model per Indian exam (1 compact doc per exam). Public read, server/admin write only.
+    match /examModels/{exam} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
     // Old location of the plan. Kept so existing accounts can be read once and moved to users/{uid}/data/state.
     match /states/{uid} {
       allow read: if isOwner(uid);

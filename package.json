@@ -1,10 +1,26 @@
 {
-  "name": "acelife-functions",
+  "name": "tasky-native-app",
+  "version": "38.0.0",
   "private": true,
-  "main": "index.js",
-  "engines": { "node": "22" },
+  "description": "Tasky - Native Android & iOS Study Planner for Indian Competitive Exams (Capacitor)",
+  "scripts": {
+    "prepare:web": "node scripts/prepare-native.js",
+    "android:init": "npm run prepare:web && npx cap add android && node scripts/prepare-native.js --apply-android",
+    "android:sync": "npm run prepare:web && npx cap sync android && node scripts/prepare-native.js --apply-android",
+    "android:open": "npx cap open android",
+    "ios:init": "npm run prepare:web && npx cap add ios",
+    "ios:sync": "npm run prepare:web && npx cap sync ios"
+  },
   "dependencies": {
-    "firebase-admin": "^12.7.0",
-    "firebase-functions": "^6.1.0"
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/haptics": "^6.0.1",
+    "@capacitor/local-notifications": "^6.1.1",
+    "@capacitor/splash-screen": "^6.0.2",
+    "@capacitor/status-bar": "^6.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
   }
 }
