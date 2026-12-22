@@ -1,4 +1,4 @@
-package com.yourcompany.tasky
+package com.aimsarthi.tasky
 
 import android.Manifest
 import android.app.Activity
@@ -7,19 +7,28 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Process
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONObject
 
-/** The page calls this as window.TaskyNative. Register with:  webView.addJavascriptInterface(FocusBridge(this), "TaskyNative")
- *  SECURITY: only load https://YOUR-DOMAIN in this WebView and block every other origin (see shouldOverrideUrlLoading), because any page
- *  loaded in the WebView could call these methods. */
+/**
+ * Native Android JS Bridge exposed as window.TaskyNative inside MainActivity.
+ * Gives Tasky true native app powers: Notifications, DND, Focus Foreground Service,
+ * Usage Access distraction guard, Haptics, and dynamic StatusBar theming.
+ */
 class FocusBridge(private val a: Activity) {
+
+    @JavascriptInterface
+    fun isNativeApp(): Boolean = true
 
     @JavascriptInterface
     fun getPermissions(): String = JSONObject().apply {
@@ -29,7 +38,7 @@ class FocusBridge(private val a: Activity) {
         put("overlay", Settings.canDrawOverlays(a))
     }.toString()
 
-    /** k = notif | dnd | usage | overlay. Opens the right Android screen; the person decides. Nothing is granted silently. */
+    /** k = notif | dnd | usage | overlay. Opens the right Android settings screen; nothing is granted silently. */
     @JavascriptInterface
     fun requestPermission(k: String) = a.runOnUiThread {
         when (k) {
@@ -43,8 +52,9 @@ class FocusBridge(private val a: Activity) {
     @JavascriptInterface
     fun startFocus(minutes: Int) {
         val nm = a.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.isNotificationPolicyAccessGranted)           // only silences notifications; calls from starred contacts and alarms still come through
+        if (nm.isNotificationPolicyAccessGranted) {
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+        }
         ContextCompat.startForegroundService(a, Intent(a, FocusService::class.java).putExtra("min", minutes.coerceIn(1, 240)))
     }
 
@@ -52,12 +62,38 @@ class FocusBridge(private val a: Activity) {
     fun stopFocus() {
         a.stopService(Intent(a, FocusService::class.java))
         val nm = a.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (nm.isNotificationPolicyAccessGranted) nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        if (nm.isNotificationPolicyAccessGranted) {
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        }
     }
 
-    /** Optional: wire AdMob here. Tasky's ads.js calls this when it exists, so the web house ad is skipped in the app. */
     @JavascriptInterface
-    fun showInterstitial(where: String) { /* a.runOnUiThread { InterstitialAd.load(...) ; ad.show(a) } */ }
+    fun haptic(ms: Int) {
+        try {
+            val v = a.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            val dur = ms.coerceIn(5, 100).toLong()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                v.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                v.vibrate(dur)
+            }
+        } catch (_: Exception) {}
+    }
+
+    @JavascriptInterface
+    fun setStatusBarColor(hexColor: String, lightIcons: Boolean) = a.runOnUiThread {
+        try {
+            a.window.statusBarColor = Color.parseColor(hexColor)
+            WindowInsetsControllerCompat(a.window, a.window.decorView).isAppearanceLightStatusBars = !lightIcons
+        } catch (_: Exception) {}
+    }
+
+    /** Optional AdMob hook: wire your AdMob InterstitialAd here when publishing on Play Store. */
+    @JavascriptInterface
+    fun showInterstitial(where: String) {
+        // Wire Google Mobile Ads SDK InterstitialAd here
+    }
 
     private fun usageGranted(): Boolean {
         val ops = a.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
