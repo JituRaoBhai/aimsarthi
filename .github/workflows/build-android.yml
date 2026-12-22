@@ -1,0 +1,68 @@
+name: Build Native Android App (APK & AAB)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Java 17 (required by Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor dependencies
+        run: npm install
+
+      - name: Prepare web bundle & generate Native Android project
+        run: |
+          npm run prepare:web
+          if [ ! -d "android/app" ]; then
+            npx cap add android
+          else
+            npx cap sync android
+          fi
+          node scripts/prepare-native.js --apply-android
+
+      - name: Enable Kotlin support in Android Gradle
+        run: |
+          if ! grep -q "kotlin-android" android/app/build.gradle; then
+            sed -i "s/apply plugin: 'com.android.application'/apply plugin: 'com.android.application'\napply plugin: 'org.jetbrains.kotlin.android'/" android/app/build.gradle
+          fi
+          if ! grep -q "kotlin-gradle-plugin" android/build.gradle; then
+            sed -i "s/dependencies {/dependencies {\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'/" android/build.gradle
+          fi
+
+      - name: Build installable Android APK (Debug)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Tasky-debug.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tasky-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Build Play Store Bundle (AAB - unsigned, ready for Play signing or local signing)
+        working-directory: android
+        run: ./gradlew bundleRelease
+
+      - name: Upload Tasky-release.aab artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tasky-PlayStore-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
