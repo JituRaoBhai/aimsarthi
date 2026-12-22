@@ -599,21 +599,7 @@ nav button[aria-current=page] svg{transform:translateY(-3px) scale(1.2);filter:d
 .trow .more{margin-right:-6px}
 
 /* ===== v33: living sky (Today card) and study garden (Progress) ===== */
-.sky{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
-.sky i{position:absolute;display:block}.sky .sg{inset:0}
-.sun{left:var(--sx);top:var(--sy);width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:radial-gradient(circle,#FFF7C8 0 40%,#FFD45A 70%);box-shadow:0 0 16px 5px rgba(255,205,90,.28);animation:sunp 5s ease-in-out infinite alternate}
-@keyframes sunp{to{box-shadow:0 0 22px 8px rgba(255,205,90,.34)}}
-.moon{left:var(--sx);top:var(--sy);width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFFDF0,#E6E1C8 70%);box-shadow:0 0 18px 6px rgba(230,225,200,.22),inset -4px -3px 0 rgba(150,150,170,.25)}
-.st{width:2px;height:2px;border-radius:50%;background:#fff;animation:twk 3s ease-in-out infinite}
-@keyframes twk{0%,100%{opacity:.25}50%{opacity:1}}
-.cl{height:12px;width:54px;border-radius:12px;background:rgba(255,255,255,.2);left:-30%;animation:cld linear infinite}
-.cl::before{content:"";position:absolute;left:16%;top:-7px;width:42%;height:14px;border-radius:50%;background:inherit}
-.c1{top:16%;animation-duration:70s}.c2{top:46%;width:40px;height:9px;animation-duration:95s;opacity:.8}.c3{top:72%;width:64px;animation-duration:55s;opacity:.6}
-@keyframes cld{to{left:112%}}
-.sh{left:70%;top:8%;width:46px;height:1.5px;background:linear-gradient(90deg,transparent,#fff);opacity:0;transform:rotate(28deg);animation:shoot 14s linear infinite}
-@keyframes shoot{0%,88%{opacity:0;transform:translate(0,0) rotate(28deg)}90%{opacity:1}100%{opacity:0;transform:translate(-90px,50px) rotate(28deg)}}
-.lite .sky i{animation:none!important}
-@media(prefers-reduced-motion:reduce){.sky i{animation:none!important}}
+.sky{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none}
 .garden .gsvg{width:100%;height:auto;max-height:190px;display:block;margin:6px 0 4px}
 .gs{fill:#6B4A2B;opacity:.5}.gl{animation:gsw 3s ease-in-out infinite alternate;transform-origin:120px 132px}
 .gw{transform-origin:120px 138px;animation:gsw 5s ease-in-out infinite alternate;animation-delay:var(--gd,0s)}
@@ -701,13 +687,47 @@ body.skon{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.aimc .ar{animation:none;transform:translateX(40px)}}
 
 /* ===== v36 home page ===== */
-.hero.home{display:block;text-align:left;padding:12px 14px 14px}
+.hero.home{display:block;text-align:left;padding:12px 14px 20px;border:1px solid rgba(255,255,255,.45);border-radius:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 0 0 4px rgba(120,130,255,.14),0 18px 34px -12px rgba(30,30,110,.55)!important}
+.hero.home.ph-night{background:linear-gradient(170deg,#080C2C,#1A1C58 52%,#46307E)}
+.hero.home.ph-dawn{background:linear-gradient(170deg,#2E2A78,#9A3F86 52%,#E9764F)}
+.hero.home.ph-day{background:linear-gradient(170deg,#1C3FA8,#2367D1 52%,#2E96D9)}
+.hero.home.ph-dusk{background:linear-gradient(170deg,#2D1F6E,#96307A 52%,#DD5A38)}
 .hero.home .htop{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2}
-.hero.home .htop .thb,.hero.home .htop .avb{position:static;margin:0;width:44px;height:44px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.75);background-color:rgba(255,255,255,.2);box-shadow:0 4px 12px rgba(0,0,0,.18)}
-.hero.home .hgr{position:relative;z-index:1;text-align:center;font-size:22px;line-height:1.3;margin:-2px 0 8px;overflow-wrap:anywhere}
-.hero.home .hbot{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.hero.home .hbot>div{min-width:0}
-.hero.home .ring{margin:0;flex:none;width:76px;height:76px}
+.hero.home .htop .thb,.hero.home .htop .avb{position:static;margin:0;width:44px;height:44px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.8);background-color:rgba(255,255,255,.18);box-shadow:inset 0 2px 6px rgba(255,255,255,.3),0 6px 14px rgba(0,0,0,.25)}
+.hero.home .hgr{position:relative;z-index:1;text-align:center;margin:-6px 0 8px;line-height:1.2;overflow-wrap:anywhere;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.hero.home .hhi{display:block;font:italic 600 17px/1.5 Georgia,"Times New Roman",serif;color:#FFE59A;letter-spacing:.05em}
+.hero.home .hnm{display:block;font-size:30px;font-weight:800;letter-spacing:.01em;color:#fff}
+.hero.home .hnm::after{content:"";display:block;width:64px;height:3px;border-radius:3px;margin:4px auto 0;background:linear-gradient(90deg,transparent,#FFD45A,transparent)}
+.hero.home .hbot{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hero.home .hinfo{min-width:0;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.hero.home .hinfo p{margin:2px 0 8px;font-size:14px;line-height:1.35}
+.hero.home .hinfo p b{font-size:19px;color:#FFE59A}
+.hero.home .hinfo .pill{background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
+.clk{display:inline-flex;align-items:baseline;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.1}
+.clk b{font-weight:800}.clk i{font-style:normal;margin:0 1px;animation:clkc 2s ease-in-out infinite}.clk small{font-size:.42em;margin-left:5px;font-weight:800;letter-spacing:.06em}
+@keyframes clkc{50%{opacity:.25}}.lite .clk i{animation:clkc 2s ease-in-out infinite!important;animation-duration:2s!important}
+@media(prefers-reduced-motion:reduce){.clk i{animation:none!important}}
+.hclk{font-size:42px;color:#fff;margin:0 0 2px;padding:2px 12px 3px;border-radius:18px;background:rgba(6,10,45,.34);border:1px solid rgba(255,255,255,.28);text-shadow:0 0 14px rgba(255,229,154,.55)}
+.hclk small{color:#FFE59A}
+.tclk{font-size:19px;color:#fff;padding:1px 11px 2px;border-radius:99px;background:rgba(6,10,45,.32);border:1px solid rgba(255,255,255,.25);pointer-events:none}
+#app[data-t=home] .tclk{display:none}
+.tbar .tclk~#lvs .lvn{max-width:38vw}
+.orb{position:relative;width:132px;height:132px;flex:none}
+.orb .otr{position:absolute;inset:0;width:132px;height:132px;overflow:visible}.orb .otr circle{fill:none;stroke:rgba(255,255,255,.4);stroke-width:1.2;stroke-dasharray:2 6;stroke-linecap:round}
+.hero.home .orb .ring{position:absolute;left:24px;top:24px;width:84px;height:84px;margin:0;border-radius:50%;background:rgba(6,10,45,.34)}
+.sunb{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none}.sunb svg{display:block;width:100%;height:100%;overflow:visible}
+/* sky over the whole app: one layer behind the content, one very light layer in front */
+#ambb,#ambf{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#ambb{z-index:-1}#ambf{z-index:9}
+body.qxo #ambf,body.skon #ambf{display:none}
+/* the moving colour balls in the background, also on phones in lite mode */
+#fx3 .o1 i{background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--h2) 80%,transparent),transparent 68%)}
+#fx3 .o2 i{background:radial-gradient(circle at 40% 35%,color-mix(in srgb,var(--ac) 76%,transparent),transparent 68%)}
+#fx3 .o3 i{background:radial-gradient(circle at 40% 35%,color-mix(in srgb,#FF6FA3 72%,transparent),transparent 68%)}
+.lite #fx3{display:block}
+.lite #fx3 .o1{animation:fl1 22s ease-in-out infinite alternate!important;animation-duration:22s!important}
+.lite #fx3 .o2{animation-duration:26s!important}.lite #fx3 .o3{animation-duration:19s!important}
+@media(prefers-reduced-motion:reduce){#fx3 .o{animation:none!important}}
 /* date chip */
 .dchip{display:flex;justify-content:center;margin:0 0 10px}
 .dchip span{display:inline-block;padding:4px 18px;border-radius:99px;color:#fff;font-size:15px;letter-spacing:.03em;background:linear-gradient(90deg,#7B2FF7,#F0387A);box-shadow:0 4px 12px rgba(160,50,200,.35);font-family:Georgia,"Times New Roman",serif}
@@ -733,3 +753,5 @@ body.skon{overflow:hidden}
 .focus .seg.big button{white-space:nowrap;padding:0 6px;font-size:clamp(13px,4vw,16px)}
 .focus .seg.big button[aria-selected=true]{font-size:clamp(16px,4.9vw,19px)}
 .focus .seg.big .cnt{margin-left:6px}
+.hero.home .hinfo .pill{white-space:nowrap}
+.hclk{font-size:clamp(32px,10.5vw,42px)}
