@@ -1,5 +1,5 @@
 'use strict';
-const VER='v35, 21 Dec 2026';
+const VER='v36, 22 Dec 2026';
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
 const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -19,7 +19,17 @@ const cleanCap=m=>{const o={},t=addD(today(),-7);if(m&&typeof m==='object')for(c
 function hydrate(s){const o=Object.assign(fresh(),s||{});o.p=Object.assign(fresh().p,o.p);o.p.dayCap=cleanCap(o.p.dayCap);o.soc=Object.assign(fresh().soc,o.soc);o.ai=Object.assign(fresh().ai,o.ai);return o}
 let S=null,ready=false,mode='local',ref=null,q=Promise.resolve(),sT,iv,tT,fromCloud=false,unW=null,loadedUid=null,socT=null,pomoT=null,pomoKey='';
 let V={tab:'home',day:today(),wk:0,step:0,err:'',cal:today().slice(0,7),tt:'',st:'',lx:'',nav:[],ob:{},tf:'',lo:{},fx:true};
-const CL=()=>window.Cloud||{enabled:false,user:null};
+/* v36 offline sign-in: if sign-in cannot be checked (weak or no internet), keep using the account whose plan is saved on this phone.
+   Logging out deletes that saved plan, so a logged-out phone still shows the login screen. */
+let offU=null;
+const CL=()=>{const c=window.Cloud||{enabled:false,user:null};if(offU&&!c.user)c.user=offU;return c};
+function savedUser(){let best=null,u=null;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||k.indexOf('aimsarthi:v1:')!==0)continue;
+   const d=JSON.parse(localStorage.getItem(k)||'null');if(d&&d.p&&(!best||(d.upd||0)>(best.upd||0))){best=d;u={uid:k.slice(13),username:d.p.name||'Student',email:''}}}}catch(e){}return u}
+function authAnswer(c){if(!c)return;window.__authDone=true;if(!offU)return;const u=c.user;          // the real sign-in result arrived late
+ if(u===offU)return;                                                 // it did not touch the account: still offline
+ if(u){const same=u.uid===offU.uid;offU=null;setTimeout(()=>{if(!ready)return;if(same){retryPull();render()}else afterAuth().then(render)},0)}
+ else if(c.enabled&&navigator.onLine){offU=null;setTimeout(()=>{loadedUid=null;S=fresh();V.tab='home';render()},0)}}   // really signed out
+if(window._cloudResolve){const done=window._cloudResolve;window._cloudResolve=c=>{authAnswer(c);done(c)}}
 const lkey=()=>LK+(CL().user?':'+CL().user.uid:'');
 const byId=id=>S.tasks.find(t=>t.id===id);
 const doneMin=t=>t.status==='done'?t.mins:t.status==='partial'?Math.round(t.mins/2):0;
@@ -53,7 +63,7 @@ const readLocal=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch
 async function pullCloud(){try{const s=await wait(Cloud.loadState(),7000,true);return s==='timeout'?null:(s||{})}catch(e){return null}}
 async function loadState(){
  const u=CL().user;let s=null;pull=false;loadedUid=u?u.uid:null;const loc=readLocal(lkey());
- if(u){const c=await pullCloud();if(c===null)pull=true;
+ if(u){const c=u===offU?null:await pullCloud();if(c===null)pull=true;
   s=[c,loc].filter(x=>x&&x.p).sort((x,y)=>(y.upd||0)-(x.upd||0))[0]||null;
   if(!s){const g=readLocal(LK);if(g&&g.p){s=g;try{localStorage.removeItem(LK)}catch(e){}}}}
  else s=loc;
@@ -61,9 +71,10 @@ async function loadState(){
  if(u&&!S.p.name)S.p.name=u.username;
  S.seen=new Date().toISOString();S.days=S.days||[];if(!S.days.includes(today()))S.days=S.days.concat(today()).slice(-400);
  mode=u?'cloud':'local';
- if(u){Cloud.loadStrategies().then(r=>{r.forEach(e=>{if(!STRATEGIES.some(z=>z.id===e.id)){e.fixed=true;STRATEGIES.push(e)}});render()}).catch(()=>{});
-  if(pull)setSt('Offline: your saved plan is loaded. It will sync when you are back online.');else{flush();pushStats()}startWatch()}}
-async function retryPull(){if(!pull||!CL().user||!S)return;const c=await pullCloud();if(c===null)return;pull=false;
+ if(u&&u!==offU){Cloud.loadStrategies().then(r=>{r.forEach(e=>{if(!STRATEGIES.some(z=>z.id===e.id)){e.fixed=true;STRATEGIES.push(e)}});render()}).catch(()=>{});
+  if(pull)setSt('Offline: your saved plan is loaded. It will sync when you are back online.');else{flush();pushStats()}startWatch()}
+ else if(u)setSt('Offline: your saved plan is loaded. It will sync when you are back online.')}
+async function retryPull(){if(!pull||!CL().user||!S)return;const c=await pullCloud();if(c===null)return;pull=false;startWatch();
  if(c.p&&(c.upd||0)>(S.upd||0)){const k=S.timer;S=hydrate(c);if(k)S.timer=k;ls(S);render();toast('Updated from your account')}else flush()}
 function startWatch(){try{if(unW){unW();unW=null}if(CL().user&&Cloud.watch)unW=Cloud.watch(c=>remote(c))}catch(e){}}
 function remote(c,n){if(!S||!c||!c.p||(c.upd||0)<=(S.upd||0))return;if(sheetOpen()||V.build){if((n||0)<6)setTimeout(()=>remote(c,(n||0)+1),5e3);return}
@@ -73,7 +84,10 @@ async function afterAuth(){await loadState();if(!S.p.onboarded)V.step=1;V.tab='h
 async function boot(){
  V.lm='Starting up';render();
  const slowT=setTimeout(()=>{if(!ready){V.slow=true;render()}},4000);
- V.lm='Connecting';render();try{await wait(window.cloudReady,6000,true)}catch(e){}
+ V.lm='Connecting';render();const su=savedUser();try{await wait(window.cloudReady,su?(navigator.onLine?3000:600):6000,true)}catch(e){}
+ const C0=window.Cloud;
+ if(su&&!(C0&&C0.user)&&!(C0&&C0.enabled&&navigator.onLine&&window.__authDone))offU=su;
+ const lo=A.logout;if(lo&&!lo.w){A.logout=d=>offU?toast('Connect to the internet first, then log out.'):lo(d);A.logout.w=1}
  V.lm='Loading your plan';render();
  await loadState();ready=true;clearTimeout(slowT);V.slow=false;
  if(S.timer){startTick();armAlarm();if(window.Float&&Float.arm)Float.arm()}
@@ -205,7 +219,7 @@ function lgBox(t){if(t.status!=='done'&&t.status!=='partial')return'';const open
  if(!open&&(t.doneDate!==today()||t.lgs))return'';
  const on=(t.log&&t.log.k)||[];
  return`<div class="lgb" role="group" aria-label="How did you study ${esc(t.subject)}?"><p class="sm mu" style="margin:0 0 6px">How did you study this? Tick all that apply.</p><div class="lgc">${LGB.map(([k,l])=>`<button type="button" class="lgk${on.includes(k)?' on':''}" data-a="lgq" data-id="${t.id}" data-v="${k}" aria-pressed="${on.includes(k)}"><i aria-hidden="true">${on.includes(k)?'&#10003;':''}</i>${l}</button>`).join('')}</div><div class="row" style="margin-top:8px"><button type="button" class="btn s" data-a="lgx" data-id="${t.id}">Done</button><button type="button" class="btn o s" data-a="lgs" data-id="${t.id}">Skip</button><button type="button" class="lgm" data-a="lg" data-id="${t.id}">Add score or question count</button></div></div>`}
-const trow=t=>`<div class="trw"><div class="trow"><div class="m"><b>${esc(t.subject)}</b><span class="sm mu">${esc(tbase(t))}</span>${partLine(t)} <span class="sm">${logged(t)?'Studied '+hm(logged(t))+' · ':''}<span class="pri${t.pri}">${t.pri}</span>${t.type!=='study'?' · '+(t.type==='mock'?'mock test':'revision'):''}${t.history?' · moved':''}</span></div><button class="more" data-a="tm" data-id="${t.id}" aria-label="More options for ${esc(t.subject)}">&#8943;</button><button class="chk ${t.status}" data-a="st" data-id="${t.id}" data-v="done" aria-pressed="${t.status==='done'}" aria-label="${esc(t.subject)}, ${LAB[t.status]}. Tap to mark done">${SYM[t.status]}</button></div>${lgBox(t)}</div>`;
+const trow=t=>`<div class="trw ${t.status}"><div class="trow"><div class="m"><b>${esc(t.subject)}</b><span class="sm mu">${esc(tbase(t))}</span>${partLine(t)} <span class="sm">${logged(t)?'Studied '+hm(logged(t))+' · ':''}<span class="pri${t.pri}">${t.pri}</span>${t.type!=='study'?' · '+(t.type==='mock'?'mock test':'revision'):''}${t.history?' · moved':''}</span></div><button class="more" data-a="tm" data-id="${t.id}" aria-label="More options for ${esc(t.subject)}">&#8943;</button><button class="chk ${t.status}" data-a="st" data-id="${t.id}" data-v="done" aria-pressed="${t.status==='done'}" aria-label="${esc(t.subject)}, ${LAB[t.status]}. Tap to mark done">${SYM[t.status]}</button></div>${lgBox(t)}</div>`;
 function ring(p){const c=251.3,from=V.rp==null?0:V.rp;V.rp=p;return`<svg class="ring" viewBox="0 0 96 96" role="img" aria-label="${p}% of the plan done"><circle class="t" cx="48" cy="48" r="40"/><circle class="v" cx="48" cy="48" r="40" stroke-dasharray="${c}" stroke-dashoffset="${(c*(1-from/100)).toFixed(1)}" data-to="${(c*(1-p/100)).toFixed(1)}" transform="rotate(-90 48 48)"/><text x="48" y="48">${p}%</text></svg>`}
 function act(){const a=new Set(),m={};S.tasks.forEach(t=>{if(t.doneDate&&(t.status==='done'||t.status==='partial'))a.add(t.doneDate)});S.sessions.forEach(x=>m[x.day]=(m[x.day]||0)+x.mins);for(const k in m)if(m[k]>=20)a.add(k);((S.p.hb&&S.p.hb.fz)||[]).forEach(d=>a.add(d));return a}
 function dayMins(k){return sum(S.sessions.filter(x=>x.day===k),x=>x.mins)+(S.timer&&dk(new Date(S.timer.start))===k?Math.floor(stMs(S.timer)/6e4):0)}
@@ -221,13 +235,14 @@ function home(){
  let st=0,c=today();if(!a.has(c))c=addD(c,-1);while(a.has(c)){st++;c=addD(c,-1)}
  const next=T.find(t=>t.status==='todo')||T.find(t=>t.status==='partial'),up=S.tasks.filter(t=>t.date>today()&&t.status!=='done').sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:P[x.pri]-P[y.pri]).slice(0,4);
  const wk=wkDays(0).map(d=>`<button class="${d===V.day?'sel':''}${d===today()?' now':''}" data-a="day" data-v="${d}" aria-pressed="${d===V.day}" aria-label="${fD(d)}"><span class="sm">${pd(d).toLocaleDateString(undefined,{weekday:'narrow'})}</span>${d===today()?`<b>${pd(d).getDate()}</b>`:''}<i class="${S.tasks.some(t=>t.date===d)?'has':''}"></i></button>`).join('');
- return`<div class="hero">${typeof skyHtml==='function'?skyHtml():''}<div style="flex:1;min-width:0"><div class="gr">${typeof avBtn==='function'?avBtn():''}<h1>${typeof todIcon==='function'?todIcon():''}${greet()}, ${esc(S.p.name)}</h1>${typeof themeBtn==='function'?themeBtn():''}</div><p>${S.p.manual?'Your own schedule':n>0?n+' days to '+EX[S.p.exam].n:'Exam date has passed'}</p><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true" class="pb"><path d="M13.5 2 4.5 13.5H11L9.5 22l9-11.5H12z"/></svg>${st}-day streak</span><small class="hdate">${fD(today())}</small></div>${ring(pc)}</div>`
+ return`<div class="hero home">${typeof skyHtml==='function'?skyHtml():''}<div class="htop">${typeof themeBtn==='function'?themeBtn():'<span></span>'}${typeof avBtn==='function'?avBtn():'<span></span>'}</div><h1 class="hgr">${typeof todIcon==='function'?todIcon():''}${greet()}, ${esc(S.p.name)}</h1><div class="hbot"><div>${S.p.manual?'':`<p>${n>0?n+' days to '+EX[S.p.exam].n:'Exam date has passed'}</p>`}<span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true" class="pb"><path d="M13.5 2 4.5 13.5H11L9.5 22l9-11.5H12z"/></svg>${st}-day streak</span></div>${ring(pc)}</div></div>`
  +(M.length?`<div class="note" style="margin-bottom:14px"><b>${M.length} missed task${M.length>1?'s':''}.</b> <button class="btn s" data-a="tab" data-v="roadmap" style="margin-left:6px">Fix my plan</button></div>`:'')
- +(typeof quickCard==='function'?quickCard():'')+(typeof habitHome==='function'?habitHome():'')
- +`<div class="seg big" role="tablist" aria-label="Today sections"><button role="tab" aria-selected="${hv!=='rt'}" data-a="hv" data-v="tasks">${k===today()?"Today's tasks":'Tasks'}</button><button role="tab" aria-selected="${hv==='rt'}" data-a="hv" data-v="rt">Daily routine</button></div>`
+ +(typeof quickCard==='function'?quickCard():'')+`<div class="dchip"><span><b>${pd(today()).toLocaleDateString(undefined,{weekday:'long'})}</b> &#10022; ${pd(today()).toLocaleDateString(undefined,{day:'numeric',month:'long'})}</span></div>`
+ +`<div class="focus"><div class="seg big" role="tablist" aria-label="Today sections"><button role="tab" aria-selected="${hv!=='rt'}" data-a="hv" data-v="tasks">${k===today()?"Today's tasks":'Tasks'}${T.length-nd>0?`<span class="cnt">${T.length-nd}</span>`:''}</button><button role="tab" aria-selected="${hv==='rt'}" data-a="hv" data-v="rt">Daily routine</button></div>`
  +(hv==='rt'?(typeof routCard==='function'&&routCard(k)?routCard(k):`<section class="card"><p class="mu" style="margin:0 0 10px">No routine tasks for this day yet. Routine tasks repeat by themselves and are never rescheduled.</p><button class="btn" data-a="radd">Add a routine task</button></section>`)
- :`<section class="card"><div class="row sp"><span class="sm mu">${nd} of ${T.length} done</span><button class="btn o s" data-a="add">Add task</button></div>${capRow(k)}${T.length?T.map(trow).join(''):'<p class="mu" style="margin:12px 0 0">No tasks on this day. Add one, or pick another day.</p>'}${k===today()&&!S.timer?'<button class="btn o w" style="margin-top:10px" data-a="go" data-id="">Start a timer without a task</button>':''}<p class="sm mu" style="margin:10px 0 0">Tap the circle when a task is done. The three dots have more options.</p></section>`+sessCard(k))
- +`<div class="row" style="margin:0 0 14px"><button class="btn o s" style="flex:1" data-a="rest">Rest day</button></div>`}
+ :`<section class="card"><div class="row sp"><span class="sm mu">${nd} of ${T.length} done</span><button class="btn o s" data-a="add">Add task</button></div>${capRow(k)}${T.length?T.map(trow).join(''):'<p class="mu" style="margin:12px 0 0">No tasks on this day. Add one, or pick another day.</p>'}${k===today()&&!S.timer?'<button class="btn o w" style="margin-top:10px" data-a="go" data-id="">Start a timer without a task</button>':''}<p class="sm mu" style="margin:10px 0 0">Tap the circle when a task is done. The three dots have more options.</p></section>`)+`</div>`
+ +(hv==='rt'?'':sessCard(k))+(typeof habitHome==='function'?habitHome():'')
+ +`<div class="brow"><button type="button" class="btn o s" data-a="rest">Rest time</button><button type="button" class="btn o s" data-a="gotests">Tests</button></div>`}
 function planCard(d){const sm=d?d.summary:S.p.summary,m=d?d.mode:S.p.planMode;if(!sm)return'';
  const cur=Engine.modeFor(Math.max(1,diff(today(),S.p.examDate))),sk=sm.skipped||[],ch=!d&&m&&m!==cur;
  return(ch?`<div class="note" style="margin-bottom:12px"><b>Your exam is now closer.</b> Rebuild to switch to the ${esc(Engine.modeName(cur,S.p.level))}. Finished work is kept.<br><button class="btn s" style="margin-top:8px" data-a="regen">Build a new draft</button></div>`:'')
@@ -517,6 +532,7 @@ function checkAlarm(){const T=S&&S.timer;if(!T||!T.goal)return;if(stMs(T)/6e4<T.
 A.tudone=()=>{const id=S.timer&&S.timer.taskId;closeSheet();A.timer();const t=id?byId(id):null;if(t){t.status='done';t.doneDate=today();V.lgi=t.id;save();render()}};
 A.tumore=()=>{if(!S.timer)return;S.timer.goal+=15;S.timer.fired=false;S.timer.ack=false;closeSheet();armAlarm();save();render()};
 A.offline=()=>skipNow();
+A.gotests=()=>{V.pt='tests';A.tab({v:'progress'});scrollTo(0,0)};
 function tAct(x){if(!S)return;
  if(x==='start'){if(!S.timer&&S.p.onboarded){const n=tasksOn(today()).find(t=>t.status==='todo');A.go({id:n?n.id:''})}return}
  if(x==='tests'){V.tab='progress';V.pt='tests';V.fx=true;render();return}

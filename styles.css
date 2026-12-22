@@ -699,3 +699,37 @@ body.skon{overflow:hidden}
 @keyframes aimar2{0%,8%{transform:translateX(0);opacity:1}34%,44%{transform:translateX(-14px);opacity:1}50%{transform:translateX(40px);opacity:1}86%{transform:translateX(40px);opacity:1}93%,100%{transform:translateX(40px);opacity:0}}
 .aimc .ar{animation:aimar2 3.2s cubic-bezier(.3,0,.6,1) infinite}
 @media (prefers-reduced-motion:reduce){.aimc .ar{animation:none;transform:translateX(40px)}}
+
+/* ===== v36 home page ===== */
+.hero.home{display:block;text-align:left;padding:12px 14px 14px}
+.hero.home .htop{display:flex;justify-content:space-between;align-items:center;position:relative;z-index:2}
+.hero.home .htop .thb,.hero.home .htop .avb{position:static;margin:0;width:44px;height:44px;flex:none;border-radius:50%;border:2px solid rgba(255,255,255,.75);background-color:rgba(255,255,255,.2);box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.hero.home .hgr{position:relative;z-index:1;text-align:center;font-size:22px;line-height:1.3;margin:-2px 0 8px;overflow-wrap:anywhere}
+.hero.home .hbot{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hero.home .hbot>div{min-width:0}
+.hero.home .ring{margin:0;flex:none;width:76px;height:76px}
+/* date chip */
+.dchip{display:flex;justify-content:center;margin:0 0 10px}
+.dchip span{display:inline-block;padding:4px 18px;border-radius:99px;color:#fff;font-size:15px;letter-spacing:.03em;background:linear-gradient(90deg,#7B2FF7,#F0387A);box-shadow:0 4px 12px rgba(160,50,200,.35);font-family:Georgia,"Times New Roman",serif}
+.dchip b{font-weight:700}
+/* today's tasks block */
+.focus{margin:0 0 14px;padding:8px;border-radius:24px;border:3px solid transparent;background:linear-gradient(var(--sf),var(--sf)) padding-box,linear-gradient(135deg,#FFB020,#FF4D4D) border-box;box-shadow:0 10px 28px rgba(255,96,48,.34)}
+.focus .seg.big{margin:0 0 6px;padding:5px;background:var(--soft);box-shadow:none}
+.focus .seg.big button{color:var(--tx);font-size:16px}
+.focus .seg.big button[aria-selected=true]{background:linear-gradient(135deg,#F57C00,#E5303F);color:#fff;font-size:19px;flex:1.45;box-shadow:0 5px 14px rgba(229,48,63,.4)}
+.focus .seg.big .cnt{display:inline-block;min-width:24px;margin-left:8px;padding:0 6px;border-radius:99px;background:#fff;color:#C4232F;font-size:14px;line-height:24px}
+.focus .seg.big button[aria-selected=false] .cnt{background:#E5303F;color:#fff}
+.focus>section.card{margin:0;border:0;box-shadow:none!important;background:transparent;padding:8px 6px}
+.focus .trow .m b{font-size:17px}
+.brow{display:flex;justify-content:center;gap:12px;margin:0 0 14px}
+.brow .btn{min-width:118px;border-radius:99px}
+/* finished tasks: dim, with a zigzag through the middle */
+.trw.done .m,.rtr.done .m{position:relative}
+.trw.done .m>*,.trw.done .more,.rtr.done .m>*{opacity:.4}
+.rtr.done{opacity:1}.rtr.done .m b{text-decoration:none}
+.trw.done .m::after,.rtr.done .m::after{content:"";position:absolute;left:0;right:0;top:50%;height:8px;margin-top:-4px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8'%3E%3Cpath d='M0 4L3.5 1L10.5 7L14 4' fill='none' stroke='%23E5484D' stroke-width='1.8'/%3E%3C/svg%3E") repeat-x}
+/* daily routine: tick box on the right */
+.rtr .chk{order:9;margin-left:auto}
+.focus .seg.big button{white-space:nowrap;padding:0 6px;font-size:clamp(13px,4vw,16px)}
+.focus .seg.big button[aria-selected=true]{font-size:clamp(16px,4.9vw,19px)}
+.focus .seg.big .cnt{margin-left:6px}
