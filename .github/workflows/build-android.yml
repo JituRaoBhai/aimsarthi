@@ -30,6 +30,13 @@ jobs:
         run: |
           npm run prepare:web
           if [ ! -d "android/app" ]; then
+            # android/ holds only our own files. Keep them aside so Capacitor can create the project.
+            if [ ! -d native-android ]; then
+              rm -f native-android
+              mkdir native-android
+              cp android/*.kt android/AndroidManifest.xml native-android/
+            fi
+            rm -rf android
             npx cap add android
           else
             npx cap sync android
