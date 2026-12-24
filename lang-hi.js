@@ -1,6 +1,8 @@
 /* Hindi (hi) strings for Tasky. English text on screen is matched exactly and swapped. Anything not listed stays in English.
    To add a language: copy this file to lang-xx.js, translate the values, set window.LANG_XX and register it in lang.js (LANGS). */
 window.LANG_HI={
+"Memory lane": "यादों की गली",
+"Write about the day": "आज के बारे में लिखें",
 "Today": "आज",
 "Plan": "योजना",
 "Progress": "प्रगति",

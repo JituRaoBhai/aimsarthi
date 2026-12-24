@@ -24,11 +24,15 @@
     },
     syncStatusBar() {
       try {
-        const dark = document.documentElement.dataset.theme === 'dark' ||
-          document.documentElement.classList.contains('dark');
-        const bg = dark ? '#0F172A' : '#27348B';
+        // Android 15+ draws the page behind a see-through status bar, so match what sits under it:
+        // the blue top bar on the main screens, otherwise the page itself.
+        const top = document.querySelector('.tbar') ? '--h1' : '--bg';
+        const css = getComputedStyle(document.documentElement).getPropertyValue(top).trim();
+        const bg = /^#[0-9a-f]{6}$/i.test(css) ? css : '#27348B';
+        const n = parseInt(bg.slice(1), 16);
+        const dark = ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 128;
         if (window.TaskyNative && typeof window.TaskyNative.setStatusBarColor === 'function') {
-          window.TaskyNative.setStatusBarColor(bg, !dark);
+          window.TaskyNative.setStatusBarColor(bg, dark); // second value: white icons
         }
         const SB = cap && cap.Plugins && cap.Plugins.StatusBar;
         if (SB) {
@@ -47,6 +51,7 @@
   try {
     const mo = new MutationObserver(() => window.TaskyApp.syncStatusBar());
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.TaskyApp.syncStatusBar());
   } catch (e) {}
 
   // Native Android hardware Back button (like YouTube: closes modal -> returns to Home -> double-tap to exit)
@@ -81,5 +86,8 @@
   window.addEventListener('DOMContentLoaded', () => {
     window.TaskyApp.syncStatusBar();
     wireBackButton();
+    const app = document.getElementById('app');
+    if (isNative && app) new MutationObserver(() => window.TaskyApp.syncStatusBar()).observe(app, { childList: true });
+    window.addEventListener('resize', () => setTimeout(() => window.TaskyApp.syncStatusBar(), 300));
   });
 })();
