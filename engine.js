@@ -1,9 +1,9 @@
-/* SELF-LEARNING ROADMAP ENGINE (v2 — Dual-Layer Adaptive + Indian Exam Crowd Intelligence)
+/* SELF-LEARNING ROADMAP ENGINE (v3 — learned rules + Indian exam crowd intelligence). The learned rules live in brain.js.
    Layer 1 (Individual Self-Learning):
      - Calibrates personal study velocity (actual logged session mins vs planned mins)
-     - Adapts daily capacity buffer (72%–90%) from 14-day completion rate to prevent backlog spirals
+     - Learns daily load, weekday capacity, block length, revision spacing and per-subject pace (brain.js)
      - Auto-detects weak subjects & topics from topic test scores (S.tests) and missed/partial tasks
-     - FSRS-inspired dynamic spaced repetition: weak topics revise sooner [1,4,10,21], mastered topics stretch [4,14,30]
+     - Spaced revision that survives a rebuild: every studied topic keeps its own revision history
      - Cognitive interleaving: prevents >2 consecutive blocks of the same heavy subject
      - 3-Phase exam pacing: Foundation -> Consolidation/PYQ+Mock Ramp -> Final High-Yield Sprint
    Layer 2 (Crowd Self-Learning Across All Indian Exams):
@@ -20,7 +20,7 @@ const Engine = (() => {
  const median = a => { const s = srt(a), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0 };
  const trim = a => { const s = srt(a), k = Math.floor(s.length * 0.1); return s.length >= 5 ? s.slice(k, s.length - k) : s };
  const inR = (v, r) => typeof v === 'number' && isFinite(v) && v >= r[0] && v <= r[1];
- const FIELDS = { hr: [1, 16], mockWk: [0, 3], revCycles: [0, 6], practice: [0, 80] };
+ const FIELDS = { hr: [1, 16], mockWk: [0, 3], revCycles: [0, 6], practice: [0, 80], load: [0.6, 0.92], block: [30, 90], spacing: [0.6, 1.6] };
 
  /* Bayesian blend between prior and crowd value: smooth transition from 0 -> N users */
  function blendCrowd(prior, crowdVal, n, k) {
@@ -71,7 +71,7 @@ const Engine = (() => {
   // 2) Live crowd self-learning model from real Indian exam users (Bayesian shrinkage)
   if (cm) {
    const cp = cm.params || {};
-   const defaults = { hr: 6, mockWk: 1, revCycles: 2, practice: 25 };
+   const defaults = { hr: 6, mockWk: 1, revCycles: 2, practice: 25, load: 0.85, block: 75, spacing: 1 };
    for (const f in FIELDS) {
     if (inR(cp[f], FIELDS[f])) {
      const prior = out.params[f] !== undefined ? out.params[f] : defaults[f];
@@ -134,7 +134,9 @@ const Engine = (() => {
 
   // 3) Subject & Topic mastery from Tests + Task miss/partial patterns
   const subStats = {}, topicStats = {};
-  const bump = (map, k, key, val) => { const o = map[k] || (map[k] = { tot: 0, miss: 0, rev: 0, qN: 0, qC: 0 }); o[key] += val };
+  const bump = (map, k, key, val) => { const o = map[k] || (map[k] = { tot: 0, miss: 0, rev: 0, qN: 0, qC: 0, wN: 0 }); o[key] += val };
+  // a test from 30 days ago counts half as much as one from today, so a subject stops being 'weak' once scores improve
+  const fresh = at => { const d = String(at || '').slice(0, 10); return d && typeof diff === 'function' ? Math.pow(0.5, Math.max(0, diff(d, t0)) / 30) : 1 };
 
   tasks.forEach(t => {
    if (!t.subject || t.subject === 'Mock test') return;
@@ -155,23 +157,26 @@ const Engine = (() => {
 
   tsts.forEach(h => {
    if (!h || !(h.n > 0)) return;
+   const w = fresh(h.at);
    const parts = String(h.key || '').split('|');
    const s = parts[0] || '';
    if (s && (!ex || !ex.sub || ex.sub.includes(s))) {
     bump(subStats, s, 'qN', h.n);
-    bump(subStats, s, 'qC', h.c || 0);
+    bump(subStats, s, 'wN', h.n * w);
+    bump(subStats, s, 'qC', (h.c || 0) * w);
    }
    if (parts.length >= 2) {
     const tk = parts[0] + '|' + parts.slice(1).join('|');
     bump(topicStats, tk, 'qN', h.n);
-    bump(topicStats, tk, 'qC', h.c || 0);
+    bump(topicStats, tk, 'wN', h.n * w);
+    bump(topicStats, tk, 'qC', (h.c || 0) * w);
    }
   });
 
   const autoWeakSub = new Set(), autoWeakTopic = new Set(), topicMastery = {}, subDifficulty = {};
   for (const s in subStats) {
    const o = subStats[s];
-   const acc = o.qN >= 5 ? o.qC / o.qN : null;
+   const acc = o.qN >= 5 ? o.qC / o.wN : null;
    const missR = o.tot >= 3 ? o.miss / o.tot : null;
    let diffMult = 1.0;
    if (acc !== null) {
@@ -188,7 +193,7 @@ const Engine = (() => {
   for (const tk in topicStats) {
    const o = topicStats[tk];
    let m = 0.6; // default neutral mastery
-   if (o.qN >= 3) m = clamp(o.qC / o.qN, 0.05, 0.98);
+   if (o.qN >= 3) m = clamp(o.qC / o.wN, 0.05, 0.98);
    if (o.tot >= 1 && o.miss > 0) m = Math.min(m, clamp(1 - (o.miss / o.tot) * 0.7, 0.15, 0.75));
    if (o.rev > 0) m = clamp(m + o.rev * 0.08, 0.1, 0.98);
    topicMastery[tk] = Math.round(m * 100) / 100;
@@ -213,7 +218,7 @@ const Engine = (() => {
 
  /* Build privacy-safe, anonymized telemetry pulse for crowd self-learning across all Indian exams */
  function buildSignal(p, ex, existing, sessions, tests, days) {
-  if (!p || !p.exam || p.manual || !ex) return null;
+  if (!p || !p.exam || p.manual || !ex || p.learn === false) return null;
   const activeDays = Array.isArray(days) ? days.length : 0;
   const tasks = Array.isArray(existing) ? existing : [];
   const tasksDone = tasks.filter(t => t.status === 'done').length;
@@ -242,7 +247,8 @@ const Engine = (() => {
   });
 
   const H = p.examDate && typeof diff === 'function' && typeof today === 'function' ? Math.max(1, diff(today(), p.examDate)) : 90;
-  return {
+  const own = typeof Brain === 'undefined' ? {} : Brain.model(brainState(p, tasks, sessions, tests), today()).own;
+  return Object.assign({
    exam: String(p.exam).slice(0, 32),
    level: p.level || 'Intermediate',
    mode: modeFor(H),
@@ -255,8 +261,10 @@ const Engine = (() => {
    activeDays: Math.min(1000, activeDays),
    tasksDone: Math.min(50000, tasksDone),
    weights
-  };
+  }, own);
  }
+
+ const brainState = (p, tasks, sessions, tests) => ({ tasks: tasks || [], sessions: sessions || [], tests: tests || [], hours: p.hours, dayCap: p.dayCap, exam: p.exam, from: p.learnFrom });
 
  const LV = { Beginner: 'b', Intermediate: 'i', Advanced: 'a' };
  const DEF = { t: { b: 240, i: 180, a: 120 }, m1: 75, m2: 120 };
@@ -313,12 +321,20 @@ const Engine = (() => {
   return Math.max(30, Math.round((+v || DEF.m1) / 15) * 15);
  };
 
- /* Dynamic FSRS-inspired spacing intervals based on topic mastery & weakness */
- function spacingSteps(mastery, isWeak, revCycles) {
+ /* Revision days after a topic is first finished: the number of rounds comes from the exam community, the gaps from this person */
+ function spacingSteps(mastery, isWeak, revCycles, spacing) {
   const maxSteps = clamp(Math.round(revCycles) + 1, 2, 4);
-  if (isWeak || mastery < 0.48) return [1, 4, 10, 21].slice(0, maxSteps);
-  if (mastery >= 0.80) return [4, 14, 30, 50].slice(0, Math.max(2, maxSteps - 1));
-  return [2, 7, 18, 35].slice(0, maxSteps);
+  const base = isWeak || mastery < 0.48 ? [1, 4, 10, 21].slice(0, maxSteps) : mastery >= 0.80 ? [4, 14, 30, 50].slice(0, Math.max(2, maxSteps - 1)) : [2, 7, 18, 35].slice(0, maxSteps);
+  return base.map(g => Math.max(1, Math.round(g * (spacing || 1))));
+ }
+
+ /* Mock tests go on the weekdays this person studies most, never on the weekly day off */
+ function mockWeekdays(off, dow, n) {
+  const pref = [0, 6, 5, 4, 3, 2, 1].filter(d => String(d) !== off).sort((a, b) => dow[b] - dow[a]);
+  const out = [], far = (a, b) => Math.min(Math.abs(a - b), 7 - Math.abs(a - b)) >= 2;
+  pref.forEach(d => { if (out.length < n && out.every(x => far(x, d))) out.push(d) });
+  pref.forEach(d => { if (out.length < n && !out.includes(d)) out.push(d) });
+  return out;
  }
 
  /* plan(p, ex, entries, existing, ctx)
@@ -328,18 +344,30 @@ const Engine = (() => {
   const L = learn(p.exam, entries, cx.crowdModel || window._crowdModel);
   const U = analyzeUser(p, ex, existing, cx.sessions, cx.tests);
   const prm = Object.assign({ mockWk: 1, revCycles: 2, practice: 25 }, L.params);
+  // Rules learned from this person's own history (community values are only the starting point)
+  const learnOn = p.learn !== false;
+  const BM = Brain.model(learnOn ? brainState(p, existing, cx.sessions, cx.tests) : { hours: p.hours }, today(), { load: prm.load, block: prm.block, spacing: prm.spacing });
+  const R = BM.rules;
   const c = cfg();
   const t0 = today(), end = addD(p.examDate, -1), H = Math.max(1, diff(t0, end) + 1), E = Math.min(H, c.emit), mode = modeFor(H), lv = LV[p.level] || 'i';
 
-  // Adaptive daily utilization (72%–90%) learned from student's own 14-day completion rate
-  const util = U.utilFactor;
+  const util = R.load;
   const cap = Math.round(+p.hours * 60);
   const pl = Math.min(cap, Math.max(30, Math.floor(cap * util / 15) * 15));
-  const nb = Math.max(1, Math.round(pl / 75));
+  const nb = Math.max(1, Math.round(pl / R.block));
   const bl = clamp(Math.round(pl / nb / 15) * 15, 30, 90);
   const DC = p.dayCap || {};
   const cof = d => Math.min(1080, Math.round(cap * (DC[d] >= 0.1 && DC[d] <= 2 ? DC[d] : 1)));
-  const plOf = d => { const cc = cof(d); return Math.min(cc, Math.max(30, Math.floor(cc * util / 15) * 15)) };
+  // a capacity chosen by hand for a date wins over the learned weekday pattern
+  const plOf = d => { const cc = cof(d), f = DC[d] ? 1 : R.dow[pd(d).getDay()]; return Math.min(cc, Math.max(30, Math.floor(Math.min(cc, cc * util * f) / 15) * 15)) };
+  // tasks that will stay after the new plan is accepted (your own, edited or moved ones) already use part of their day
+  const busy = {}, pinned = {};
+  (existing || []).forEach(t => {
+   if (t.date < today() || (t.gen && t.status === 'todo' && !t.history && !t.edit)) return;
+   busy[t.date] = (busy[t.date] || 0) + (t.mins || 0);
+   if (t.type === 'revision' && t.tk && t.status === 'todo' && !(pinned[t.tk] > t.date)) pinned[t.tk] = t.date;
+  });
+  const freeOf = d => Math.max(0, plOf(d) - (busy[d] || 0));
 
   const weak = p.weak || [], done = p.done || [], tdone = new Set(p.tdone || []), tweak = new Set(p.tweak || []);
   const rb = clamp(Math.round(bl * 0.5 / 15) * 15, 30, 45);
@@ -349,28 +377,28 @@ const Engine = (() => {
   // 3-Phase exam calendar: Phase 1 (Coverage), Phase 2 (PYQ & Mock Ramp), Phase 3 (Final High-Yield Sprint)
   const sprintDays = H >= 21 ? Math.min(7, Math.max(3, Math.round(H * 0.10))) : (H >= 14 ? 2 : 0);
   const phaseOf = i => (H >= 21 && i >= H - sprintDays) ? 3 : (H >= 30 && i >= Math.floor(H * 0.65)) ? 2 : 1;
-  const baseMockWk = clamp(Math.round(prm.mockWk), 0, 3);
-  const mockSched = [[], [6], [3, 6], [1, 3, 5]];
+  // at least one mock a week: most new users have not sat one yet, so the community count alone would drift to zero
+  const baseMockWk = clamp(Math.round(prm.mockWk), 1, 3);
 
   const cal = []; let supply = 0;
   for (let i = 0; i < H; i++) {
    const d = addD(t0, i), ph = phaseOf(i);
    const mWk = ph === 2 ? Math.min(3, Math.max(1, baseMockWk + (H <= 60 ? 1 : 0))) : baseMockWk;
-   const mockDays = mockSched[mWk];
+   const mockDays = mockWeekdays(p.off, R.dow, mWk);
    const revShare = ph === 3 ? 0.65 : ph === 2 ? clamp(0.18 + 0.05 * prm.revCycles, 0.20, 0.45) : clamp(0.12 + 0.04 * prm.revCycles, 0.15, 0.35);
    const revMin = Math.round(plOf(d) * revShare / 15) * 15;
    let k = 'study';
    if (p.off !== '' && String(pd(d).getDay()) === p.off) k = 'off';
-   else if (mockDays.includes(i % 7) && mlenOf(d) >= 30 && H - i > 1) k = 'mock';
+   else if (mockDays.includes(pd(d).getDay()) && i >= 3 && mlenOf(d) >= 30 && H - i > 1) k = 'mock';
    else if (H >= 14 && i >= H - 2) k = 'final';
    cal.push({ i, d, k, ph, revMin });
-   if (k === 'study') supply += Math.max(0, plOf(d) - revMin);
+   if (k === 'study') supply += Math.max(0, freeOf(d) - revMin);
   }
 
   // Account for already completed minutes
   const done0 = {};
   (existing || []).forEach(t => {
-   if (t.tk && (t.status === 'done' || t.status === 'partial')) done0[t.tk] = (done0[t.tk] || 0) + doneMin(t);
+   if (t.tk && t.type !== 'revision' && (t.status === 'done' || t.status === 'partial')) done0[t.tk] = (done0[t.tk] || 0) + doneMin(t);
   });
 
   const M = {};
@@ -401,7 +429,8 @@ const Engine = (() => {
    const mastery = U.topicMastery[tk] !== undefined ? U.topicMastery[tk] : 0.6;
    const masteryMult = mastery >= 0.82 ? 0.8 : mastery < 0.48 ? 1.25 : 1.0;
 
-   const idealTot = Math.max(30, Math.round((baseM * U.paceFactor * weakBoost * Math.pow(crowdBoost * empBoost, 0.45) * masteryMult) / 15) * 15);
+   const pace = R.pace[s] || (learnOn ? R.paceAll : 1);
+   const idealTot = Math.max(30, Math.round((baseM * pace * weakBoost * Math.pow(crowdBoost * empBoost, 0.45) * masteryMult) / 15) * 15);
    const score = (M[s].p / 100) * (t.p / 100) * weakBoost * crowdBoost * empBoost;
    rawItems.push({ s, t, tk, idealTot, score, mastery, weak: isW(s, t), o: M[s].order, own: !!(t.own[mode] || t.own.std) });
    rawDemand += idealTot;
@@ -409,12 +438,12 @@ const Engine = (() => {
 
   // Scale topic budgets gently if supply > rawDemand (up to 1.4x max so tiny topics never bloat) or tighten slightly when tight (down to 0.7x)
   const scale = rawDemand > 0 ? clamp(supply / rawDemand, 0.72, 1.35) : 1;
-  const items = [];
+  const items = [], covered = [];
   let demand = 0;
   rawItems.forEach(it => {
    const tot = Math.max(30, Math.round((it.idealTot * scale) / 15) * 15);
    const rem = Math.max(0, Math.round((tot - (done0[it.tk] || 0)) / 15) * 15);
-   if (rem < 30) return;
+   if (rem < 30 || (done0[it.tk] || 0) >= it.idealTot * 0.9) { covered.push(it); return }
    items.push({ s: it.s, t: it.t, tk: it.tk, tot, rem, sc: it.score, mastery: it.mastery, weak: it.weak, o: it.o, own: it.own });
    demand += rem;
   });
@@ -456,8 +485,28 @@ const Engine = (() => {
   ex.sub.forEach(s => M[s].topics.forEach(t => { if (done.includes(s) || isD(s, t)) maint.push({ s, tp: t.n }) }));
   let mi = 0;
 
+  // Studied topics keep their revision rhythm when the plan is rebuilt
+  const MEM = learnOn ? Brain.memory(brainState(p, existing, cx.sessions, cx.tests), t0) : Brain.memory({ tasks: existing || [] }, t0);
+  const rvSeed = [];
+  const seed = (s, t, weakT) => {
+   const tk = s + '|' + t.n, m = MEM[tk];
+   if (!m) return;
+   const w = weakT || m.weak, rounds = clamp(Math.round(prm.revCycles) + 1, 2, 4);
+   let due = pinned[tk] ? addD(pinned[tk], Brain.gap(m.reps + 1, w, R.spacing)) : addD(m.last, Brain.gap(m.reps, w, R.spacing));
+   const late = due < t0;
+   if (late) due = t0;
+   let step = m.reps + (pinned[tk] ? 1 : 0);
+   for (let j = 0; j < rounds && due <= end; j++) {
+    rvSeed.push({ s, tp: t.n, tk, due, j, gap: Math.max(0, diff(m.last, due)), urg: w ? 2 : (late && j === 0 ? 1.5 : 1) });
+    step++;
+    due = addD(due, Brain.gap(step, w, R.spacing));
+   }
+  };
+  covered.forEach(it => seed(it.s, it.t, it.weak));
+  ex.sub.forEach(s => M[s].topics.forEach(t => { if (done.includes(s) || isD(s, t)) seed(s, t, false) }));
+
   const lab = (s, t) => isW(s, t) || M[s].p >= 70 || t.p >= 70 ? 'High' : Math.max(M[s].p, t.p) < 30 ? 'Low' : 'Medium';
-  const rv = [], out = [];
+  const rv = rvSeed, out = [];
   const mk = (date, subject, topic, mins, pri, type, why, tk) => {
    const t = { id: uid(), subject, topic, mins, pri, date, type, why, status: 'todo', gen: true };
    if (tk) t.tk = tk;
@@ -465,10 +514,11 @@ const Engine = (() => {
    return t;
   };
 
+  let bank = 0;   // revision minutes saved up on days too short to fit a whole revision block
   for (const D of cal) {
    if (D.i >= E) break;
    if (D.k === 'off') continue;
-   const d = D.d; let free = plOf(d);
+   const d = D.d; let free = D.k === 'mock' ? plOf(d) : freeOf(d);
 
    if (D.k === 'mock') {
     const m = Math.min(fm, mlenOf(d)), an = Math.floor(Math.min(60, plOf(d) - m) / 15) * 15, sec = m < fm;
@@ -478,13 +528,16 @@ const Engine = (() => {
    }
 
    // Dynamic FSRS-inspired spaced revisions (weak & overdue revisions get top priority)
-   let rbud = (D.k === 'final' || D.ph === 3 || !live().length) ? free : D.revMin;
+   const open = D.k === 'final' || D.ph === 3 || !live().length;
+   bank = Math.min(bank + D.revMin, Math.max(D.revMin, rb * 2));
+   let rbud = open ? free : bank;
    rv.filter(r => r.due <= d && !r.done)
      .sort((a, b) => (b.urg - a.urg) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
      .forEach(r => {
-      if (rbud >= rb && free >= rb) {
+      // one revision of a topic per day, however many rounds are overdue
+      if (rbud >= rb && free >= rb && !out.some(t => t.date === d && t.tk === r.tk && t.type === 'revision')) {
        mk(d, r.s, 'Revise: ' + r.tp, rb, r.urg > 1 ? 'High' : 'Medium', 'revision', 'Adaptive revision (day +' + r.gap + ')', r.tk);
-       r.done = true; rbud -= rb; free -= rb;
+       r.done = true; rbud -= rb; free -= rb; bank = Math.max(0, bank - rb);
       }
      });
 
@@ -501,7 +554,7 @@ const Engine = (() => {
      if (s === lastSub) streak++; else { lastSub = s; streak = 1 }
      if (it.rem < 30) {
       bySub[s].shift();
-      const stp = spacingSteps(it.mastery, it.weak, prm.revCycles);
+      const stp = spacingSteps(it.mastery, it.weak, prm.revCycles, R.spacing);
       stp.forEach((g, j) => {
        const due = addD(d, g);
        if (due <= end) rv.push({ s, tp: it.t.n, tk: it.tk, due, j, gap: g, urg: it.weak ? 2 : 1 });
@@ -533,21 +586,21 @@ const Engine = (() => {
   Object.keys(bySub).forEach(s => bySub[s].forEach(it => { if (it.rem >= 30) rest.push(it) }));
   let later = 0;
   if (H > E) later = rest.length; else rest.forEach(it => skipped.push({ s: it.s, n: it.t.n, min: it.rem }));
-  enforce(out, cof);
+  enforce(out, d => Math.max(30, cof(d) - (busy[d] || 0)));
 
   const ks = [...kept];
   const insights = {
    paceFactor: U.paceFactor,
    utilPct: Math.round(util * 100),
-   completionRate: Math.round(U.completionRate * 100),
+   completionRate: Math.round((BM.completion === null ? U.completionRate : BM.completion) * 100),
    autoWeakCount: U.autoWeakSub.size + U.autoWeakTopic.size,
    crowdN: L.crowdN,
-   hasPersonalData: U.hasHistory
+   hasPersonalData: learnOn && BM.evidence.days >= 3
   };
   const summary = {
    mode, H, emit: E, demand, supply, keptN: ks.length, skipped, later,
    placeholder: ks.length ? Math.round(100 * ks.filter(i => !i.own).length / ks.length) : 0,
-   insights
+   insights, rules: R
   };
   return { start: t0, tasks: out, at: new Date().toISOString(), basis: L.note, learned: L, mode, summary };
  }

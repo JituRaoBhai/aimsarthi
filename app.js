@@ -1,5 +1,5 @@
 'use strict';
-const VER='v38, 23 Dec 2026';
+const VER='v39, 24 Dec 2026';
 const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
 const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -72,8 +72,9 @@ async function loadState(){
  S.seen=new Date().toISOString();S.days=S.days||[];if(!S.days.includes(today()))S.days=S.days.concat(today()).slice(-400);
  mode=u?'cloud':'local';
  if(u&&u!==offU){Cloud.loadStrategies().then(r=>{r.forEach(e=>{if(!STRATEGIES.some(z=>z.id===e.id)){e.fixed=true;STRATEGIES.push(e)}});render()}).catch(()=>{});if(Cloud.loadExamModel&&S.p&&S.p.exam){Cloud.loadExamModel(S.p.exam).then(m=>{if(m){window._crowdModel=m;render()}}).catch(()=>{})}
-  if(pull)setSt('Offline: your saved plan is loaded. It will sync when you are back online.');else{flush();pushStats()}startWatch()}
- else if(u)setSt('Offline: your saved plan is loaded. It will sync when you are back online.')}
+  if(pull)setSt('Offline: your saved plan is loaded. It will sync when you are back online.');else{try{learnTick()}catch(e){console.error(e)}flush();pushStats()}startWatch()}
+ else if(u)setSt('Offline: your saved plan is loaded. It will sync when you are back online.');
+ if(!u||u===offU||pull)try{learnTick()}catch(e){console.error(e)}}
 async function retryPull(){if(!pull||!CL().user||!S)return;const c=await pullCloud();if(c===null)return;pull=false;startWatch();
  if(c.p&&(c.upd||0)>(S.upd||0)){const k=S.timer;S=hydrate(c);if(k)S.timer=k;ls(S);render();toast('Updated from your account')}else flush()}
 function startWatch(){try{if(unW){unW();unW=null}if(CL().user&&Cloud.watch)unW=Cloud.watch(c=>remote(c))}catch(e){}}
@@ -237,6 +238,7 @@ function home(){
  const wk=wkDays(0).map(d=>`<button class="${d===V.day?'sel':''}${d===today()?' now':''}" data-a="day" data-v="${d}" aria-pressed="${d===V.day}" aria-label="${fD(d)}"><span class="sm">${pd(d).toLocaleDateString(undefined,{weekday:'narrow'})}</span>${d===today()?`<b>${pd(d).getDate()}</b>`:''}<i class="${S.tasks.some(t=>t.date===d)?'has':''}"></i></button>`).join('');
  return`<div class="hero home ${typeof skyPhase==='function'?skyPhase():''}">${typeof skyHtml==='function'?skyHtml():''}<div class="htop">${typeof themeBtn==='function'?themeBtn():'<span></span>'}${typeof avBtn==='function'?avBtn():'<span></span>'}</div><h1 class="hgr"><span class="hhi">${typeof todIcon==='function'?todIcon():''}${greet()}</span><span class="hnm">${esc(S.p.name)}</span></h1><div class="hbot"><div class="hinfo">${typeof clockHtml==='function'?clockHtml('hclk'):''}${S.p.manual?'':`<p>${n>0?'<b>'+n+'</b> days to '+EX[S.p.exam].n:'Exam date has passed'}</p>`}<span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true" class="pb"><path d="M13.5 2 4.5 13.5H11L9.5 22l9-11.5H12z"/></svg>${st}-day streak</span></div>${typeof orbitHtml==='function'?orbitHtml(ring(pc)):ring(pc)}</div></div>`
  +(M.length?`<div class="note" style="margin-bottom:14px"><b>${M.length} missed task${M.length>1?'s':''}.</b> <button class="btn s" data-a="tab" data-v="roadmap" style="margin-left:6px">Fix my plan</button></div>`:'')
+ +learnNote()
  +(typeof quickCard==='function'?quickCard():'')+`<div class="dchip"><span><b>${pd(today()).toLocaleDateString(undefined,{weekday:'long'})}</b> &#10022; ${pd(today()).toLocaleDateString(undefined,{day:'numeric',month:'long'})}</span></div>`
  +`<div class="focus"><div class="seg big" role="tablist" aria-label="Today sections"><button role="tab" aria-selected="${hv!=='rt'}" data-a="hv" data-v="tasks">${k===today()?"Today's tasks":'Tasks'}${T.length-nd>0?`<span class="cnt">${T.length-nd}</span>`:''}</button><button role="tab" aria-selected="${hv==='rt'}" data-a="hv" data-v="rt">Daily routine</button></div>`
  +(hv==='rt'?(typeof routCard==='function'&&routCard(k)?routCard(k):`<section class="card"><p class="mu" style="margin:0 0 10px">No routine tasks for this day yet. Routine tasks repeat by themselves and are never rescheduled.</p><button class="btn" data-a="radd">Add a routine task</button></section>`)
@@ -261,7 +263,7 @@ function planBody(){
  h+=planGate()&&!S.p.manual?'<p class="note" style="margin-top:12px">The other sections (Today, Study, Progress and Profile) open as soon as you accept this plan. You can also edit your answers first.</p>':'';
  h+=d?`<div class="card" style="margin-top:12px"><p>${hm(sum(d.tasks,t=>t.mins))} across ${d.tasks.length} tasks. ${rp?`Accepting replaces ${rp} untouched suggested task${rp>1?'s':''} from your earlier plan. Finished, partial, moved and manual tasks stay.`:''}</p>${d.agreed?'<button class="btn w" data-a="accept">Accept plan</button>':'<button class="btn w" data-a="disc">Read the terms to continue</button>'}<div class="row" style="margin-top:8px"><button class="btn o" style="flex:1" data-a="regen">Rebuild</button><button class="btn o" style="flex:1" data-a="redo">Edit answers</button></div></div>`
  :`<div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn o s" data-a="regen">Build a new draft</button><button class="btn o s" data-a="redo">Edit answers</button></div>`;
- h+=planCard(d);if(!d)h+=planCal();h+=`<section class="card"><h2>Revision and mock milestones</h2>${ms.length?ms.map(t=>`<p class="row sp" style="margin:0 0 6px"><span>${esc(t.type==='mock'?'Mock test':'Revision: '+t.subject)}</span><span class="sm mu">${fD(t.date)}</span></p>`).join(''):'<p class="mu">None scheduled.</p>'}</section>`;
+ h+=planCard(d);if(!d)h+=learnCard()+planCal();h+=`<section class="card"><h2>Revision and mock milestones</h2>${ms.length?ms.map(t=>`<p class="row sp" style="margin:0 0 6px"><span>${esc(t.type==='mock'?'Mock test':'Revision: '+t.subject)}</span><span class="sm mu">${fD(t.date)}</span></p>`).join(''):'<p class="mu">None scheduled.</p>'}</section>`;
  if(!d)h+=`<div class="row sp" style="margin:14px 0 6px"><h2 style="margin:0">Planned weeks</h2><button type="button" class="btn o s" data-a="add">Add task</button></div>`;
  Object.keys(W).forEach(w=>{const X=W[w],ds=[...new Set(X.map(t=>t.date))].sort(),foc=[...new Set(X.filter(t=>t.type==='study').map(t=>t.subject))].slice(0,4).join(', ')||'revision';
   h+=`<details class="card" ${w==='0'?'open':''}><summary><b>Week ${+w+1}</b> <span class="sm mu">${fD(ds[0])} to ${fD(ds[ds.length-1])}</span><br><span class="sm">Goal: cover ${esc(foc)}; ${X.filter(t=>t.type==='revision').length} revision and ${X.filter(t=>t.type==='mock').length} mock sessions. ${hm(sum(X,t=>t.mins))} planned.</span></summary>`
@@ -298,7 +300,7 @@ function profile(){const p=S.p,ex=EX[p.exam]||{n:''},a=act();let st=0,c=today();
  return`<h1>Profile</h1><section class="card pf"><button type="button" class="av avp" data-a="phot" aria-label="Change profile photo">${typeof avHtml==='function'?avHtml():esc((p.name||'?').trim().charAt(0).toUpperCase())}<i class="cam" aria-hidden="true">+</i></button><input type="file" id="phf" accept="image/*" hidden><div style="min-width:0"><h2 style="margin:0">${esc(p.name||'Student')}</h2><p class="sm mu" style="margin:2px 0 6px">${esc(ex.n)}</p><span class="pill">${st}-day streak</span> <span class="pill">${hm(totalMins())} studied</span>${p.photo?' <button type="button" class="lgm" data-a="phrm">Remove photo</button>':''}</div></section>`
  +accountCard()
  +`<section class="card"><h2>Your answers</h2><p class="sm mu">Change anything you told us at set-up. Your plan is rebuilt from the new answers and nothing is applied until you accept it. The back button cancels.</p>${rows.map(r=>`<div class="row sp ans"><span style="min-width:0"><b>${r[1]}</b><br><span class="sm mu">${esc(r[2])}</span></span><button class="btn o s" data-a="redo" data-v="${r[0]}" aria-label="Edit ${r[1]}">Edit</button></div>`).join('')}</section>`
- +(typeof habitCard==='function'?habitCard():'')+`<section class="card"><h2>Help</h2><p class="sm mu">New to Tasky, or want a reminder of what each tab does?</p><button class="btn o" data-a="tour">Take the 1-minute tour</button></section>`+(typeof langCard==='function'?langCard():'')+timerCard()+(typeof proCard==='function'?proCard():'')+(typeof focusCard==='function'?focusCard():'')+(typeof themeCard==='function'?themeCard():'')+(typeof permCard==='function'?permCard():'')+remCard()+icsCard()+dataCard()+(typeof liveCard==='function'?liveCard():'')
+ +learnCard()+(typeof habitCard==='function'?habitCard():'')+`<section class="card"><h2>Help</h2><p class="sm mu">New to Tasky, or want a reminder of what each tab does?</p><button class="btn o" data-a="tour">Take the 1-minute tour</button></section>`+(typeof langCard==='function'?langCard():'')+timerCard()+(typeof proCard==='function'?proCard():'')+(typeof focusCard==='function'?focusCard():'')+(typeof themeCard==='function'?themeCard():'')+(typeof permCard==='function'?permCard():'')+remCard()+icsCard()+dataCard()+(typeof liveCard==='function'?liveCard():'')
  +library()+(typeof aboutCard==='function'?aboutCard():`<p class="sm mu" style="text-align:center">Tasky ${esc(VER)}</p>`)}
 function library(){
  const x=V.lx||S.p.exam,E=STRATEGIES.concat(S.top).filter(e=>e.exam===x);
@@ -576,11 +578,36 @@ async function chkRem(){if(!S||!S.rem||!S.rem.on||!window.Notification||Notifica
 function remCard(){const R=S.rem||{},on=R.on&&window.Notification&&Notification.permission==='granted';
  return`<section class="card"><h2>Study reminders</h2><p class="sm mu">${on?'On. You get a nudge around '+h12(usualHour())+' on days you have not studied. The time is learned from your timed sessions (7 pm until you have a few). After 2 days without opening the app, you get a "your plan is waiting" nudge.':'Get a nudge at your usual study time, and another if you have not opened the app for 2 days.'}</p><div class="row"><button class="btn ${on?'o ':''}s" data-a="${on?'remoff':'remon'}">${on?'Turn off':'Turn on reminders'}</button>${on?'<button class="btn o s" data-a="remtest">Send a test</button>':''}</div><p class="sm mu" style="margin:8px 0 0">Reminders can arrive a little late on some phones. ${on&&R.bg===false?'On this phone they only arrive while the app is open in the background.':''}</p></section>`}
 
+/* ================= WHAT TASKY HAS LEARNED (rules come from brain.js) ================= */
+let LM=null,LMk='';
+function learned(){const cm=window._crowdModel,k=[S.upd,today(),S.tasks.length,S.p.learnFrom,S.p.exam,cm?cm.n:0].join('|');
+ if(k!==LMk){LMk=k;LM=Brain.model({tasks:S.tasks,sessions:S.sessions,tests:S.tests,hours:S.p.hours,dayCap:S.p.dayCap,exam:S.p.exam,from:S.p.learnFrom},today(),Engine.learn(S.p.exam,STRATEGIES.concat(S.top),cm).params)}
+ return LM}
+// once a day: remember how the rules moved, so the person can see it. Does not touch S.upd, so it never overrides another device.
+function learnTick(){if(!S||!S.p.onboarded||S.p.manual||S.p.learn===false||S.p.lmd===today())return;const R=learned().rules,ch=Brain.changes(S.p.lm,R);
+ if(ch.length)S.p.lmlog=ch.map(t=>({d:today(),t})).concat(S.p.lmlog||[]).slice(0,12);S.p.lm=R;S.p.lmd=today()}
+function learnNote(){const p=S.p;if(!p.onboarded||p.manual||S.draft||p.learn===false||!p.summary||(p.lnLater&&diff(p.lnLater,today())<7))return'';
+ const old=!p.summary.rules,ch=old?[]:Brain.changes(p.summary.rules,learned().rules);if(!old&&!ch.length)return'';
+ return`<div class="note" style="margin-bottom:14px">${old?'<b>Tasky now learns from how you study.</b> Update your plan to get it, with revisions and mock tests that fit your days.':'<b>Tasky learned something new.</b> '+ch.slice(0,2).map(esc).join(' ')}<div class="row" style="margin-top:8px"><button class="btn s" data-a="regen">Update my plan</button><button class="btn o s" data-a="lnlater">Later</button></div></div>`}
+function learnCard(){const p=S.p;if(!p.onboarded||p.manual)return'';const on=p.learn!==false,m=on?learned():null,log=p.lmlog||[];
+ return`<section class="card"><h2>What Tasky has learned</h2>`+(on?
+   (m.evidence.days<3?'<p class="sm mu">Tasky is still getting to know you. Tick your tasks and use the timer for a few days, and these rules start to change.</p>':'')
+   +`<ul class="sm dsc">${Brain.describe(m.rules).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`
+   +(m.why.length?`<p class="sm mu">${m.why.map(esc).join(' ')}</p>`:'')
+   +(log.length?`<details><summary class="sm"><b>Recent changes</b></summary>${log.map(x=>`<p class="sm" style="margin:4px 0">${fD(x.d)}: ${esc(x.t)}</p>`).join('')}</details>`:'')
+   +`<p class="sm mu">New rules take effect when you build a new draft and accept it.</p><div class="row" style="flex-wrap:wrap"><button class="btn s" data-a="regen">Update my plan</button><button class="btn o s" data-a="lnreset">Start learning afresh</button></div>`
+   :'<p class="sm mu">Learning is off. Plans use the standard rules.</p>')
+  +`<p class="sm mu" style="margin:12px 0 6px">While this is on, Tasky also shares study-habit numbers (never your name or notes) to give new students better starting plans.</p><button class="btn o s" data-a="lntoggle">${on?'Turn learning off':'Turn learning on'}</button></section>`}
+Object.assign(A,{
+ lnlater:()=>{S.p.lnLater=today();save();render()},
+ lnreset:()=>{S.p.learnFrom=today();S.p.lm=null;S.p.lmlog=[];S.p.lmd='';save();render();toast('Learning starts again from today')},
+ lntoggle:()=>{S.p.learn=S.p.learn===false;if(S.p.learn===false&&CL().user&&Cloud.dropExamSignal)Cloud.dropExamSignal().catch(()=>{});save();render();toast(S.p.learn?'Learning is on':'Learning is off')}});
+
 const aiOn=()=>typeof AI!=='undefined'&&AI.on();
 const DCAP=()=>(window.PLAN_CONFIG&&PLAN_CONFIG.dayCap)||[['Heavy Duty',.3],['Normal',1],['Full Day',1.4]];
 const capRow=k=>{if(k<today())return'';const m=(S.p.dayCap||{})[k]||1,c=cap(k),l=load(k);
  return`<div class="chips cap" role="group" aria-label="Capacity for ${fD(k)}">${DCAP().map(([n,v])=>chip('dcap','',v,m===v,n)).join('')}</div>`+(m!==1||l>c?`<p class="sm ${l>c?'er':'mu'}" style="margin:6px 0 0">${hm(l)} planned of ${hm(c)} limit.${l>c?' Over the limit: tap the three dots on a task, then Reschedule.':''}</p>`:'')};
-A.dcap=d=>{const m=+d.v,k=V.day;S.p.dayCap=S.p.dayCap||{};if(m===1)delete S.p.dayCap[k];else S.p.dayCap[k]=m;save();render()};
+A.dcap=d=>{const m=+d.v,k=V.day;LMk='';S.p.dayCap=S.p.dayCap||{};if(m===1)delete S.p.dayCap[k];else S.p.dayCap[k]=m;save();render()};
 function dl(name,data,type){const b=data instanceof Blob?data:new Blob([data],{type:type||'text/plain'}),a=document.createElement('a');
  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 const stMs=T=>{const n=T.pz?new Date(T.pz).getTime():Date.now();return n-new Date(T.start)-(T.pt||0)-(T.brk||0)-(T.pomo&&T.pomo.ph==='b'?Math.min(n-new Date(T.pomo.ps),(T.pomo.b||5)*6e4):0)};   // T.pz = when it was paused (if paused now), T.pt = total paused time so far

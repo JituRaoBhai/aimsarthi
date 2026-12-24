@@ -1,5 +1,6 @@
 /* HABIT LAYER (v34). Loaded after sky.js.
-   1. Daily Sankalp: once a day the person traces a word they chose (ॐ, श्री राम, Waheguru, Allah, Christ, their own words...) with a finger.
+   1. Sankalp: every time the app is opened, the person traces a word they chose (ॐ, श्री राम, Waheguru, Allah, Christ, Focus, their own words...) with a finger.
+      Everyone sees it, including first-time visitors. The day count goes up once a day; Skip is offered so it never blocks the app.
    2. Streak shields: up to 2 missed days a week are covered automatically so one bad day does not erase a streak.
    3. Weekly report: this week at a glance, a "week in review" on Mondays, and a share picture.
    4. Memories: an evening one-line journal, letters to your future self that open on a date you choose, and milestone celebrations.
@@ -10,9 +11,9 @@
  const wkOf=k=>{const d=pd(k);return addD(k,-((d.getDay()+6)%7))};
  const streak=()=>{const a=act();let n=0,c=today();if(!a.has(c))c=addD(c,-1);while(a.has(c)){n++;c=addD(c,-1)}return n};
  const SHIELDS=2;
- const WORDS=[['om','ॐ','ॐ'],['ram','श्री राम','श्री राम'],['rame','Shri Ram','Shri Ram'],['hare','हरे कृष्ण','हरे कृष्ण'],['harre','Hare Krishna','Hare Krishna'],['shiv','शिव','शिव'],['gan','गणेश','गणेश'],['gane','Ganesha','Ganesha'],['allah','الله','अल्लाह · Allah'],['christ','Christ','Christ'],['wah','ਵਾਹਿਗੁਰੂ','Waheguru'],['mine','','Write my own']];
+ const WORDS=[['om','ॐ','ॐ'],['ram','श्री राम','श्री राम'],['rame','Shri Ram','Shri Ram'],['hare','हरे कृष्ण','हरे कृष्ण'],['harre','Hare Krishna','Hare Krishna'],['shiv','शिव','शिव'],['gan','गणेश','गणेश'],['gane','Ganesha','Ganesha'],['allah','الله','अल्लाह · Allah'],['christ','Christ','Christ'],['wah','ਵਾਹਿਗੁਰੂ','Waheguru'],['focus','Focus','Focus'],['mine','','Write my own']];
  const PAL=[{n:'Gold',a:'#FFE08A',b:'#FF9F43',g:'255,184,77'},{n:'Neon',a:'#7CF7FF',b:'#B388FF',g:'140,170,255'},{n:'Lotus',a:'#FFC2DD',b:'#FF6FB1',g:'255,120,180'}];
- const LINES=['Small steps every day make a doctor.','You only need to beat yesterday.','A calm mind remembers more.','Show up first. Motivation follows.','One page now is worth ten later.','Be patient with the process.','Consistency beats intensity.','Rest is part of the plan too.','Your future patients are counting on you.','Done is better than perfect.','Start with the hardest topic while your mind is fresh.','Slow progress is still progress.','Today is a good day to learn something new.','Trust the work you have already done.'];
+ const LINES=['Small steps every day add up to a big result.','You only need to beat yesterday.','A calm mind remembers more.','Show up first. Motivation follows.','One page now is worth ten later.','Be patient with the process.','Consistency beats intensity.','Rest is part of the plan too.','The person you want to become is counting on you.','Done is better than perfect.','Start with the hardest topic while your mind is fresh.','Slow progress is still progress.','Today is a good day to learn something new.','Trust the work you have already done.'];
  const wordText=()=>{const s=HB().sk||{};if(s.word==='mine')return(s.custom||'').trim()||'Tasky';const w=WORDS.find(x=>x[0]===s.word);return w?w[1]:'ॐ'};
  const FONT='"Noto Serif Devanagari","Noto Sans Devanagari","Noto Sans Gurmukhi","Noto Naskh Arabic","Mangal","Nirmala UI",Georgia,serif';
  const doy=()=>{const d=new Date();return Math.floor((d-new Date(d.getFullYear(),0,0))/864e5)};
@@ -60,8 +61,9 @@
 
  /* ---------- the daily overlay ---------- */
  let ov=null,V0={view:'',sel:'',pal:0,custom:'',skip:true},tr=null;
- const skOn=()=>{const s=HB().sk;return !s||!s.off};
- const dayDone=()=>HB().last===today();
+ const AWAY=30e3;                 // coming back after this long in the background counts as opening the app again
+ const setUp=()=>S.p.onboarded&&!(authOn()&&!CL().user);
+ const tracedToday=()=>HB().skDone===today();
  function extras(){const hb=HB(),o=[];const m=newMile();if(m)o.push(`<div class="skx"><b>&#127881; ${m}-day streak!</b><p>${MSG[m]}</p></div>`);
   const L=dueLetter();if(L)o.push(`<div class="skx"><b>&#9993; A letter from you</b><p class="skl">${esc(L.t).replace(/\n/g,'<br>')}</p><small>Written ${diff(L.made,today())} days ago</small></div>`);
   if(hb.shNote&&hb.shNote.length){o.push(`<div class="skx"><b>&#128737; Streak shield used</b><p>It covered ${hb.shNote.map(fD).join(', ')}. ${shieldsLeft()} left this week.</p></div>`)}
@@ -76,15 +78,16 @@
  function unmount(){if(tr){tr.stop();tr=null}if(ov){ov.remove();ov=null}document.body.classList.remove('skon')}
  const inn=()=>ov.querySelector('.skin');
  function viewPick(){const s=HB().sk||{};V0.view='pick';if(!V0.sel)V0.sel=s.word||'om';
-  inn().innerHTML=`<h1 class="skh">Your daily Sankalp</h1><p class="skp">Choose a word. Each day you will trace it once with your finger, take a breath, and begin. Only you see it, and you can change it any time.</p>`
+  inn().innerHTML=`<h1 class="skh">Your Sankalp</h1><p class="skp">Choose a word. Each time you open Tasky you will trace it with your finger, take a breath, and begin. Only you see it, and you can change it any time.</p>`
    +`<div class="skc">${WORDS.map(w=>`<button type="button" class="chip" data-a="skw" data-v="${w[0]}" aria-pressed="${V0.sel===w[0]}">${esc(w[2])}</button>`).join('')}</div>`
    +(V0.sel==='mine'?`<input id="sk_c" class="skt" maxlength="14" placeholder="Your word or short phrase" value="${esc(V0.custom||s.custom||'')}" autocomplete="off">`:'')
    +`<p class="skp" style="margin:14px 0 6px">Colour</p><div class="skc">${PAL.map((p,i)=>`<button type="button" class="chip" data-a="skp" data-v="${i}" aria-pressed="${V0.pal===i}" style="--c:${p.b}">${p.n}</button>`).join('')}</div>`
    +`<div class="skc" style="margin-top:12px">${`<button type="button" class="chip" data-a="sksk" aria-pressed="${V0.skip}">Allow me to skip</button>`}</div>`
-   +`<div class="skb"><button type="button" class="btn w" data-a="skgo">Begin</button><button type="button" class="skl2" data-a="skoff">Not for me</button></div>`}
- function startTrace(){const s=HB().sk,word=wordText(),pal=PAL[s.pal||0];V0.view='trace';
-  inn().innerHTML=`<p class="skd">Day ${(s.cnt||0)+1} of your Sankalp</p><h1 class="skh sm2">Trace the word</h1><p class="skp" id="skhint">Slide your finger over the glowing letters. Take one slow breath.</p><div class="skcv"><canvas id="skcv" aria-label="Trace ${esc(word)} with your finger"></canvas></div><div class="skpg" aria-hidden="true"><i id="skpg"></i></div><div class="skb"><button type="button" class="skl2" id="sksp" data-a="skskip" hidden>Skip today</button></div>`;
-  tr=tracer($('#skcv'),word,pal,()=>{vib([30,40,60]);setTimeout(viewDone,900)});if(s.skip!==false)setTimeout(()=>{const b=$('#sksp');if(b)b.hidden=false},4500)}
+   +`<div class="skb"><button type="button" class="btn w" data-a="skgo">Begin</button><button type="button" class="skl2" data-a="skoff">Use a simple word</button></div>`}
+ function startTrace(guest){const sk=guest?{}:HB().sk,word=guest?'Focus':wordText(),pal=PAL[sk.pal||0];V0.view='trace';V0.guest=!!guest;
+  const n=(sk.cnt||0)+(!guest&&tracedToday()?0:1);
+  inn().innerHTML=`<p class="skd">${guest?'Welcome to Tasky':'Day '+n+' of your Sankalp'}</p><h1 class="skh sm2">Trace the word</h1><p class="skp" id="skhint">Slide your finger over the glowing letters. Take one slow breath.</p><div class="skcv"><canvas id="skcv" aria-label="Trace ${esc(word)} with your finger"></canvas></div><div class="skpg" aria-hidden="true"><i id="skpg"></i></div><div class="skb"><button type="button" class="skl2" id="sksp" data-a="skskip" hidden>Skip</button></div>`;
+  tr=tracer($('#skcv'),word,pal,()=>{vib([30,40,60]);setTimeout(viewDone,900)});if(guest||sk.skip!==false)setTimeout(()=>{const b=$('#sksp');if(b)b.hidden=false},guest?600:1200)}
  /* the tracing canvas: letters are a mask; the finger lights up the letters it passes over */
  function tracer(cv,word,pal,done){const W=Math.min(innerWidth-32,460),H=Math.round(Math.min(300,innerHeight*.36)),dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';
   const x=cv.getContext('2d');x.scale(dpr,dpr);const mk=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;return c};
@@ -113,7 +116,11 @@
    for(let i=sp.length-1;i>=0;i--){const s=sp[i];s.l+=dt;if(s.l>.7){sp.splice(i,1);continue}s.x+=s.vx*dt;s.y+=s.vy*dt;x.fillStyle=`rgba(255,240,200,${1-s.l/.7})`;x.beginPath();x.arc(s.x,s.y,2.2,0,6.283);x.fill()}}
   raf=requestAnimationFrame(draw);
   return{stop(){cancelAnimationFrame(raf)},pts:()=>pts.map(p=>[p[0],p[1]]),box:()=>cv.getBoundingClientRect(),cov:()=>cov/Math.max(1,pts.length),need}}
- function viewDone(){if(tr){tr.stop();tr=null}const hb=HB();hb.sk=hb.sk||{};if(!hb.skDone||hb.skDone!==today()){hb.sk.cnt=(hb.sk.cnt||0)+1;hb.skDone=today()}save();viewSummary(true)}
+ // the summary (letters, milestones, shields) is shown after the first trace of the day; later openings go straight back to the app
+ function viewDone(){if(!ov||V0.view!=='trace')return;if(tr){tr.stop();tr=null}if(V0.guest){unmount();return}
+  const hb=HB();hb.sk=hb.sk||{};const first=!tracedToday();
+  if(first){hb.sk.cnt=(hb.sk.cnt||0)+1;hb.skDone=today();save()}
+  if(first||newMile()||dueLetter())viewSummary(true);else finish()}
  function viewSummary(blessed){const hb=HB(),ex=extras(),sh=shieldsLeft(),s=streak(),pal=PAL[(hb.sk&&hb.sk.pal)||0];V0.view='sum';
   inn().innerHTML=`<div class="skok" style="--c:${pal.b}" aria-hidden="true">&#10003;</div><h1 class="skh sm2">${blessed?'Day '+(hb.sk.cnt||1)+' of your Sankalp':greetWord()}</h1><p class="skq">${esc(LINES[doy()%LINES.length])}</p>`
    +`<div class="sks"><span><b>${s}</b> day streak</span><span><b>${sh}</b> shield${sh===1?'':'s'} left</span></div>`+ex.join('')+`<div class="skb"><button type="button" class="btn w" data-a="skend">Start my day</button></div>`;
@@ -121,17 +128,23 @@
  const greetWord=()=>{const h=new Date().getHours();return h<12?'Good morning':h<17?'Good afternoon':'Good evening'};
  function confetti(){const c=document.createElement('canvas');c.className='skcf';c.width=innerWidth;c.height=innerHeight;ov.appendChild(c);const x=c.getContext('2d'),P=[];for(let i=0;i<90;i++)P.push({x:Math.random()*c.width,y:-20-Math.random()*200,vx:(Math.random()-.5)*60,vy:120+Math.random()*180,r:3+Math.random()*4,c:['#FFD45A','#FF8FA3','#7CF7FF','#B388FF','#6CF5D6'][i%5]});let t=0,l=performance.now();
   (function f(n){const dt=Math.min(.05,(n-l)/1e3);l=n;t+=dt;x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.r,p.r*1.6)});if(t<3.2&&c.isConnected)requestAnimationFrame(f);else c.remove()})(l)}
- function finish(){HB().last=today();save();unmount()}
- function open(){mount();const hb=HB();if(skOn()){if(!hb.sk||!hb.sk.word){V0.sel='';viewPick()}else startTrace()}else viewSummary(false)}
- /* when to show it: once a day, never over setup, sign-in, a test, a running timer or an open window */
- let chk=0;
- function ok(){return typeof ready!=='undefined'&&ready&&S&&S.p.onboarded&&!(authOn()&&!CL().user)&&!V.build&&!(typeof planGate==='function'&&planGate())&&!sheetOpen()&&!document.getElementById('qx')&&!S.timer&&!ov&&(S.p.toured||(S.days||[]).length>=2)}
- function tick(){try{if(!S||!ready)return;if(ok()){applyShields();if(dayDone())return;if(skOn()||extras().length)open();else{HB().last=today();save()}}}catch(e){}}
+ // save only when something changes, so reopening offline never looks newer than changes made on another phone
+ function finish(){if(HB().last!==today()){HB().last=today();save()}unmount()}
+ function open(){mount();if(!setUp()){startTrace(true);return}
+  applyShields();const hb=HB();if(hb.sk&&hb.sk.off){hb.sk={word:'focus',pal:0,cnt:hb.sk.cnt||0};save()}
+  if(!hb.sk||!hb.sk.word){V0.sel='';viewPick()}else startTrace()}
+ /* when to show it: on every opening of the app, but never on top of a running timer, a test or a plan being built */
+ let due=true,hidAt=0;
+ function tick(){try{if(!due||ov||!S||!ready)return;
+   const sp=document.getElementById('spl');if(sp&&!sp.classList.contains('out'))return;   // let the opening splash finish first
+   if(S.timer||document.getElementById('qx')||V.build){due=false;return}                   // never interrupt study: skip this opening
+   if(sheetOpen())return;
+   due=false;open()}catch(e){console.error(e)}}
  Object.assign(A,{
   skw:d=>{const c=$('#sk_c');if(c)V0.custom=c.value;V0.sel=d.v;viewPick()},skp:d=>{const c=$('#sk_c');if(c)V0.custom=c.value;V0.pal=+d.v;viewPick()},sksk:()=>{const c=$('#sk_c');if(c)V0.custom=c.value;V0.skip=!V0.skip;viewPick()},
   skgo:()=>{const c=$('#sk_c');if(c)V0.custom=c.value;if(V0.sel==='mine'&&!(V0.custom||'').trim()){toast('Type your word first.');return}const hb=HB();hb.sk=Object.assign(hb.sk||{},{word:V0.sel,custom:V0.sel==='mine'?V0.custom.trim():'',pal:V0.pal,skip:V0.skip});save();if(ov&&ov.dataset.set){unmount();render();toast('Sankalp saved');return}startTrace()},
-  skoff:()=>{const hb=HB();hb.sk={off:true};save();if(ov&&ov.dataset.set){unmount();render();return}hb.last=today();viewSummary(false)},
-  skskip:()=>{HB().last=today();save();const e=extras();if(e.length)viewSummary(false);else finish()},
+  skoff:()=>{const hb=HB();hb.sk=Object.assign(hb.sk||{},{off:false,word:'focus',pal:V0.pal,skip:true});save();if(ov&&ov.dataset.set){unmount();render();toast('Sankalp saved');return}startTrace()},
+  skskip:()=>{if(V0.guest){unmount();return}if(HB().last!==today()&&extras().length){HB().last=today();save();viewSummary(false)}else finish()},
   skend:()=>finish(),
   sket:()=>{V0.sel='';V0.view='';mount();ov.dataset.set='1';viewPick()},sk_x:()=>{unmount()},
   skon:()=>{const hb=HB();hb.sk=Object.assign(hb.sk&&!hb.sk.off?hb.sk:{},{});if(!hb.sk.word)hb.sk={};save();A.sket()},
@@ -168,10 +181,11 @@
  /* cards for other screens */
  window.habitHome=()=>{if(!S||!S.p.onboarded||new Date().getHours()<18||JR()[today()])return'';return`<section class="card jrc"><div class="row sp"><span><b>How was today?</b><br><span class="sm mu">One line for your memory lane</span></span><button type="button" class="btn o s" data-a="jr">Write</button></div></section>`};
  window.habitCard=()=>{const hb=HB(),sk=hb.sk,n=Object.keys(JR()).length,L=(hb.lt||[]).filter(l=>!l.read),nx=L.map(l=>l.open).sort()[0];
-  return`<section class="card"><h2>Daily Sankalp and memories</h2>`
-   +`<div class="row sp"><span><b>Sankalp</b><br><span class="sm mu">${sk&&!sk.off&&sk.word?'Tracing "'+esc(wordText())+'" once a day &middot; '+(sk.cnt||0)+' days':'Off'}</span></span><button type="button" class="btn o s" data-a="${sk&&!sk.off&&sk.word?'sket':'skon'}">${sk&&!sk.off&&sk.word?'Change':'Turn on'}</button></div>`
+  return`<section class="card"><h2>Sankalp and memories</h2>`
+   +`<div class="row sp"><span><b>Sankalp</b><br><span class="sm mu">${sk&&!sk.off&&sk.word?'Tracing "'+esc(wordText())+'" each time you open &middot; '+(sk.cnt||0)+' days':'Off'}</span></span><button type="button" class="btn o s" data-a="${sk&&!sk.off&&sk.word?'sket':'skon'}">${sk&&!sk.off&&sk.word?'Change':'Turn on'}</button></div>`
    +`<div class="row sp" style="margin-top:12px"><span><b>Memory lane</b><br><span class="sm mu">${n} line${n===1?'':'s'} written</span></span><button type="button" class="btn o s" data-a="lane">Open</button></div>`
    +`<div class="row sp" style="margin-top:12px"><span><b>Letters to future me</b><br><span class="sm mu">${L.length?L.length+' sealed, next opens '+fD(nx):'None sealed'}</span></span><button type="button" class="btn o s" data-a="lt">Write</button></div></section>`};
- setInterval(tick,1500);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(tick,400)});
+ setInterval(tick,300);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}if(hidAt&&Date.now()-hidAt>=AWAY)due=true;hidAt=0;setTimeout(tick,100)});
  window.Habit={archer:window.aimArcher,weekStats,applyShields,wkOf,streak,debug:{open,tick,viewSummary:()=>{mount();viewSummary(true)},tr:()=>tr}};
 })();

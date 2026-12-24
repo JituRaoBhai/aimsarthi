@@ -506,5 +506,18 @@ window.LANG_HI={
 "No tests taken yet. Try a custom test from any topics you choose.": "अभी कोई टेस्ट नहीं दिया। अपने चुने किसी भी टॉपिक से कस्टम टेस्ट आज़माएँ।",
 "Shows a labelled \"Demo\" number (about 20,000, a little different each time you open the app, moving by under 10 every 10 seconds) so you can check the look. Only on this phone. Turn it off to see the real count.": "\"डेमो\" लिखा एक नंबर दिखाता है (लगभग 20,000, ऐप खोलने पर थोड़ा अलग, हर 10 सेकंड में 10 से कम बदलता) ताकि आप दिखावट जाँच सकें। सिर्फ़ इसी फ़ोन पर। असली गिनती देखने के लिए इसे बंद करें।",
 "Stops the browser clearing your plan when the phone is low on space.": "फ़ोन में जगह कम होने पर ब्राउज़र को आपकी योजना मिटाने से रोकता है।",
-"Revision": "दोहराव"
+"Revision": "दोहराव",
+"Your Sankalp": "आपका संकल्प",
+"Use a simple word": "सादा शब्द रखें",
+"Welcome to Tasky": "Tasky में आपका स्वागत है",
+"Sankalp and memories": "संकल्प और यादें",
+"What Tasky has learned": "Tasky ने क्या सीखा",
+"Update my plan": "मेरी योजना अपडेट करें",
+"Start learning afresh": "सीखना नए सिरे से शुरू करें",
+"Turn learning off": "सीखना बंद करें",
+"Turn learning on": "सीखना चालू करें",
+"Recent changes": "हाल के बदलाव",
+"Later": "बाद में",
+"Tasky learned something new.": "Tasky ने कुछ नया सीखा।",
+"Choose a word. Each time you open Tasky you will trace it with your finger, take a breath, and begin. Only you see it, and you can change it any time.": "एक शब्द चुनें। हर बार Tasky खोलने पर उसे उंगली से लिखें, एक गहरी साँस लें और शुरू करें। इसे सिर्फ़ आप देखते हैं और कभी भी बदल सकते हैं।"
 };

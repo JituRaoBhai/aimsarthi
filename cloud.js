@@ -56,7 +56,9 @@ else(async()=>{try{
    return d;
   }catch(e){return null}
  };
- // Pushes anonymized, strictly bounded learning telemetry once per 24h per user (zero PII)
+ // Removes this person's study-habit numbers when they turn learning off
+ Cloud.dropExamSignal=async()=>{if(!auth.currentUser)return;await F.deleteDoc(F.doc(db,'examSignals',auth.currentUser.uid));try{localStorage.removeItem('tasky:esig:'+auth.currentUser.uid)}catch(e){}};
+ // Pushes strictly bounded study-habit numbers once per 24h per user (no name, email or notes)
  Cloud.pushExamSignal=async sig=>{
   if(!auth.currentUser||!sig||!sig.exam)return false;
   const tk='tasky:esig:'+auth.currentUser.uid;
