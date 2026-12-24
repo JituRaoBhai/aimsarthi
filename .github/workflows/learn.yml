@@ -1,0 +1,19 @@
+name: Learn from usage (nightly)
+on:
+  schedule:
+    - cron: '0 22 * * *'   # 03:30 India time
+  workflow_dispatch:        # or run it by hand from the Actions tab
+jobs:
+  learn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: functions
+      - run: node learn-cli.js
+        working-directory: functions
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
